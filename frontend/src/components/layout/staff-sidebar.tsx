@@ -9,13 +9,16 @@ import {
   LogOut,
   ShieldCheck,
   Store,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/context/auth-context";
 import { cn } from "@/lib/utils/cn";
+import { useWorkspaceSidebar } from "@/components/layout/workspace-sidebar-context";
 
 export const StaffSidebar: React.FC = () => {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { isOpen, close } = useWorkspaceSidebar();
 
   const displayName = user?.full_name || user?.email?.split("@")[0] || "Nhân viên";
   const userInitials = displayName.substring(0, 2).toUpperCase();
@@ -36,10 +39,23 @@ export const StaffSidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-64 bg-surface border-r border-border h-screen flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-30 select-none">
-      {/* 1. Header Thương hiệu & Khu vực Bếp */}
-      <div>
-        <div className="h-16 px-5 border-b border-border flex items-center justify-between">
+    <>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] lg:hidden"
+          onClick={close}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={cn(
+          "w-64 bg-surface border-r border-border h-screen flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-40 select-none transition-transform duration-200 ease-out lg:translate-x-0",
+          isOpen ? "translate-x-0 shadow-xl" : "-translate-x-full"
+        )}
+      >
+        {/* 1. Header Thương hiệu & Khu vực Bếp */}
+        <div>
+          <div className="h-16 px-4 sm:px-5 border-b border-border flex items-center justify-between gap-2">
           <Link
             href="/"
             className="flex items-center gap-2.5 group cursor-pointer"
@@ -60,9 +76,20 @@ export const StaffSidebar: React.FC = () => {
             </div>
           </Link>
 
-          <span className="text-[10px] bg-herb/15 text-herb border border-herb/30 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
-            {user?.role === "ADMIN" ? "ADMIN" : "KITCHEN"}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] bg-herb/15 text-herb border border-herb/30 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
+              {user?.role === "ADMIN" ? "ADMIN" : "KITCHEN"}
+            </span>
+            <button
+              type="button"
+              onClick={close}
+              title="Đóng menu"
+              aria-label="Đóng menu điều hướng"
+              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors lg:hidden cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* 2. Menu Điều hướng nghiệp vụ */}
@@ -81,6 +108,7 @@ export const StaffSidebar: React.FC = () => {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={close}
                 className={cn(
                   "flex items-start gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer group",
                   isActive
@@ -165,6 +193,7 @@ export const StaffSidebar: React.FC = () => {
           <span>Đăng xuất phiên làm việc</span>
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };

@@ -4,6 +4,7 @@ import React from "react";
 import { usePathname } from "next/navigation";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AdminGuard } from "@/features/auth/components/auth-guard";
+import { WorkspaceSidebarProvider } from "@/components/layout/workspace-sidebar-context";
 
 export default function AdminLayout({
   children,
@@ -20,15 +21,17 @@ export default function AdminLayout({
 
   return (
     <AdminGuard>
-      <div className="min-h-screen flex bg-background">
-        {/* Fixed Sidebar */}
-        <AdminSidebar />
+      <WorkspaceSidebarProvider>
+        <div className="min-h-screen flex bg-background">
+          {/* Responsive Sidebar (Drawer on mobile/tablet, fixed on lg+) */}
+          <AdminSidebar />
 
-        {/* Main Content Area */}
-        <main className="flex-1 flex flex-col min-w-0 pl-64">
-          {children}
-        </main>
-      </div>
+          {/* Main Content Area */}
+          <main className="flex-1 flex flex-col min-w-0 lg:pl-64">
+            {children}
+          </main>
+        </div>
+      </WorkspaceSidebarProvider>
     </AdminGuard>
   );
 }

@@ -20,7 +20,9 @@ import {
   LayoutDashboard,
   LogOut,
   ExternalLink,
+  X,
 } from "lucide-react";
+import { useWorkspaceSidebar } from "@/components/layout/workspace-sidebar-context";
 
 interface NavItem {
   title: string;
@@ -71,6 +73,7 @@ const navGroups: NavGroup[] = [
 export const AdminSidebar: React.FC = () => {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { isOpen, close } = useWorkspaceSidebar();
 
   const initials = (user?.full_name || user?.email || "AD")
     .trim()
@@ -81,10 +84,23 @@ export const AdminSidebar: React.FC = () => {
     .toUpperCase();
 
   return (
-    <aside className="w-64 bg-white border-r border-neutral-200 flex flex-col h-screen fixed left-0 top-0 bottom-0 z-30 shrink-0 select-none">
-      {/* Brand Header */}
-      <div className="h-16 px-4 border-b border-neutral-200 flex items-center justify-between gap-2">
-        <Link href="/admin" className="flex items-center gap-2.5 min-w-0">
+    <>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] lg:hidden"
+          onClick={close}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={cn(
+          "w-64 bg-white border-r border-neutral-200 flex flex-col h-screen fixed left-0 top-0 bottom-0 z-40 shrink-0 select-none transition-transform duration-200 ease-out lg:translate-x-0",
+          isOpen ? "translate-x-0 shadow-xl" : "-translate-x-full"
+        )}
+      >
+        {/* Brand Header */}
+        <div className="h-16 px-4 border-b border-neutral-200 flex items-center justify-between gap-2">
+          <Link href="/admin" onClick={close} className="flex items-center gap-2.5 min-w-0">
           <img
             src="/logo-emblem.svg"
             alt="Vị Việt"
@@ -103,14 +119,25 @@ export const AdminSidebar: React.FC = () => {
           </div>
         </Link>
 
-        <Link
-          href="/"
-          title="Mở trang cửa hàng"
-          className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors shrink-0"
-        >
-          <ExternalLink className="w-4 h-4" />
-        </Link>
-      </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <Link
+              href="/"
+              title="Mở trang cửa hàng"
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors shrink-0"
+            >
+              <ExternalLink className="w-4 h-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={close}
+              title="Đóng menu"
+              aria-label="Đóng menu điều hướng"
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors lg:hidden cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
 
       {/* Grouped Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
@@ -130,6 +157,7 @@ export const AdminSidebar: React.FC = () => {
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={close}
                     className={cn(
                       "relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition-colors",
                       isActive
@@ -182,6 +210,7 @@ export const AdminSidebar: React.FC = () => {
           </button>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };
