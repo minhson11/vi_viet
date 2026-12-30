@@ -49,7 +49,7 @@ export const DishTagsEditor: React.FC<DishTagsEditorProps> = ({
                 onClick={() => toggleTag(tag.id)}
                 className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all border ${
                   isSelected
-                    ? "bg-brand-red text-cream border-brand-red shadow-xs"
+                    ? "bg-brand-red text-white border-brand-red shadow-xs"
                     : "bg-surface-hover text-ink border-border hover:bg-border/60"
                 }`}
               >

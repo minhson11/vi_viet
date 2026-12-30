@@ -3,16 +3,15 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  ChefHat,
   Clock,
   CheckCircle2,
   RefreshCw,
   Flame,
-  AlertTriangle,
   Volume2,
   VolumeX,
-  FileText,
   UtensilsCrossed,
+  Truck,
+  Store,
 } from "lucide-react";
 import { kitchenApi, KitchenQueueItem } from "@/features/kitchen/api/kitchen.api";
 import { useOrderEvents } from "@/features/orders/hooks/use-order-events";
@@ -41,45 +40,47 @@ export default function KitchenPage() {
       osc.start();
       osc.stop(ctx.currentTime + 0.5);
     } catch {
-      // AudioContext fallback
+      // ignore
     }
   };
 
-  const loadQueue = useCallback(async (isSilent = false) => {
-    if (!isSilent) setIsLoading(true);
-    try {
-      const list = await kitchenApi.getKitchenQueue();
-      setTickets(list);
+  const loadQueue = useCallback(
+    async (isSilent = false) => {
+      if (!isSilent) setIsLoading(true);
+      try {
+        const list = await kitchenApi.getKitchenQueue();
+        setTickets(list);
 
-      // Phát chuông báo khi có vé gọi món mới
-      if (list.length > prevTicketCountRef.current && prevTicketCountRef.current > 0 && soundEnabled) {
-        playKitchenChime();
+        if (
+          list.length > prevTicketCountRef.current &&
+          prevTicketCountRef.current > 0 &&
+          soundEnabled
+        ) {
+          playKitchenChime();
+        }
+        prevTicketCountRef.current = list.length;
+      } catch (err) {
+        console.error("Lỗi tải hàng đợi bếp:", err);
+      } finally {
+        if (!isSilent) setIsLoading(false);
       }
-      prevTicketCountRef.current = list.length;
-    } catch (err) {
-      console.error("Lỗi tải hàng đợi bếp:", err);
-    } finally {
-      if (!isSilent) setIsLoading(false);
-    }
-  }, [soundEnabled]);
+    },
+    [soundEnabled]
+  );
 
   useEffect(() => {
     loadQueue();
-    // Tự động làm mới mỗi 8 giây
-    const interval = setInterval(() => {
-      loadQueue(true);
-    }, 8000);
+    // SSE đã đẩy đơn mới tức thì; giữ polling dự phòng 45s phòng khi mạng gián đoạn
+    const interval = setInterval(() => loadQueue(true), 45000);
     return () => clearInterval(interval);
   }, [loadQueue]);
 
-  // Lắng nghe sự kiện SSE thời gian thực từ Backend
   useOrderEvents(
     useCallback(() => {
       loadQueue(true);
     }, [loadQueue])
   );
 
-  // Cập nhật bộ đếm thời gian trôi qua mỗi 10 giây
   const [, setTick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setTick((t) => t + 1), 10000);
@@ -125,260 +126,230 @@ export default function KitchenPage() {
   });
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto w-full">
-      {/* 1. THANH ĐIỀU KHIỂN BẾP (KDS CONTROL BAR) */}
-      <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="space-y-5 max-w-7xl mx-auto w-full">
+      {/* Header & Control Bar */}
+      <div className="bg-white border border-neutral-200 rounded-xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-brand-red text-cream flex items-center justify-center font-bold shadow-xs">
-              <ChefHat className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-lg sm:text-xl font-extrabold text-ink tracking-tight flex items-center gap-2">
-                <span>Màn Hình Bếp KDS</span>
-                <span className="text-[11px] bg-brand-red/10 text-brand-red font-bold px-2 py-0.5 rounded-full">
-                  Thắp Lửa Vị Việt
-                </span>
-              </h1>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Bảng vé bếp trực quan thời gian thực • Chữ lớn độ tương phản cao cho đầu bếp
-              </p>
-            </div>
-          </div>
+          <h1 className="text-lg font-bold text-neutral-900 tracking-tight">
+            Màn hình Bếp (KDS)
+          </h1>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            {tickets.length} phiếu đang mở · {waitingCount} chờ nấu · {preparingCount} đang nấu
+          </p>
         </div>
 
-        {/* Bộ đếm & Bộ lọc trạng thái */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          {/* Tabs chuyển trạng thái */}
-          <div className="flex items-center gap-1 bg-surface-warm/60 border border-[#e2beba]/60 p-1 rounded-xl text-xs">
-            <button
-              type="button"
-              onClick={() => setFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                filter === "ALL"
-                  ? "bg-ink text-surface shadow-xs"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Tất cả ({tickets.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter("CONFIRMED")}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                filter === "CONFIRMED"
-                  ? "bg-amber-600 text-white shadow-xs"
-                  : "text-amber-800 hover:bg-amber-100/50"
-              }`}
-            >
-              <span>Chờ nấu</span>
-              <span className="text-[10px] bg-white/30 px-1.5 py-0.2 rounded-full font-black">
-                {waitingCount}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter("PREPARING")}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                filter === "PREPARING"
-                  ? "bg-brand-red text-white shadow-xs"
-                  : "text-brand-red hover:bg-brand-red/10"
-              }`}
-            >
-              <span>Đang nấu</span>
-              <span className="text-[10px] bg-white/30 px-1.5 py-0.2 rounded-full font-black">
-                {preparingCount}
-              </span>
-            </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Segmented Filter */}
+          <div className="inline-flex p-0.5 rounded-lg bg-neutral-100 border border-neutral-200 text-xs">
+            {(
+              [
+                { key: "ALL", label: "Tất cả", count: tickets.length },
+                { key: "CONFIRMED", label: "Chờ nấu", count: waitingCount },
+                { key: "PREPARING", label: "Đang nấu", count: preparingCount },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  filter === tab.key
+                    ? "bg-white text-neutral-900 shadow-2xs"
+                    : "text-neutral-500 hover:text-neutral-900"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono text-[11px] text-neutral-400">
+                  {tab.count}
+                </span>
+              </button>
+            ))}
           </div>
 
-          {/* Bật/Tắt chuông báo */}
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`p-2.5 rounded-xl border text-xs transition-colors cursor-pointer ${
+            className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
               soundEnabled
-                ? "bg-herb/15 border-herb/40 text-herb font-bold shadow-2xs"
-                : "bg-surface border-border text-ink-muted hover:bg-surface-hover"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                : "bg-white border-neutral-200 text-neutral-500 hover:text-neutral-800"
             }`}
-            title={soundEnabled ? "Chuông báo vé mới đang BẬT" : "Chuông báo vé mới đang TẮT"}
+            title={soundEnabled ? "Chuông báo đang bật" : "Chuông báo đang tắt"}
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{soundEnabled ? "Âm báo" : "Tắt âm"}</span>
           </button>
 
-          {/* Nút Làm mới thủ công */}
           <button
             type="button"
             onClick={() => loadQueue(false)}
             disabled={isLoading}
-            className="p-2.5 rounded-xl border border-border bg-surface hover:bg-surface-hover text-ink transition-colors cursor-pointer disabled:opacity-50"
-            title="Cập nhật hàng đợi ngay"
+            className="h-8 w-8 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+            title="Làm mới"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-brand-red" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
-      {/* 2. LƯỚI VÉ BẾP CHẾ BIẾN (KITCHEN TICKETS GRID) */}
+      {/* Tickets Grid */}
       {isLoading && tickets.length === 0 ? (
-        <div className="py-24 text-center text-xs text-ink-muted bg-surface rounded-2xl border border-border">
-          <RefreshCw className="w-8 h-8 text-brand-red animate-spin mx-auto mb-3" />
-          <p className="font-semibold text-ink">Đang nạp dữ liệu hàng đợi từ bếp trung tâm...</p>
+        <div className="py-20 text-center text-xs text-neutral-400 bg-white rounded-xl border border-neutral-200">
+          Đang tải hàng đợi bếp...
         </div>
       ) : filteredTickets.length === 0 ? (
-        <div className="bg-surface border border-border rounded-2xl p-16 text-center space-y-3 shadow-xs">
-          <div className="w-16 h-16 rounded-full bg-herb/10 text-herb flex items-center justify-center mx-auto">
-            <UtensilsCrossed className="w-8 h-8" />
-          </div>
-          <h3 className="font-extrabold text-lg text-ink">Bếp Hiện Đang Thảnh Thơi</h3>
-          <p className="text-xs sm:text-sm text-ink-muted max-w-md mx-auto leading-relaxed">
-            Hiện không có món nào cần nấu. Khi khách đặt món và lễ tân xác nhận, vé bếp sẽ tự động xuất hiện tức thì kèm chuông báo tại đây!
+        <div className="bg-white border border-neutral-200 rounded-xl py-16 px-6 text-center space-y-2">
+          <UtensilsCrossed className="w-8 h-8 text-neutral-300 mx-auto" />
+          <p className="text-sm font-semibold text-neutral-800">
+            Không có phiếu bếp nào
+          </p>
+          <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+            Đơn hàng sau khi được lễ tân xác nhận sẽ tự động xuất hiện tại đây.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredTickets.map((t) => {
             const elapsed = getElapsedMinutes(t.created_at);
             const isUrgent = elapsed >= 20;
             const isWarning = elapsed >= 12 && elapsed < 20;
             const isCooking = t.status === "PREPARING";
 
+            const topBarColor = isUrgent
+              ? "bg-red-600"
+              : isCooking
+                ? "bg-brand-red"
+                : "bg-amber-500";
+
             return (
               <div
                 key={t.id}
-                className={`bg-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-all border-2 ${
-                  isUrgent
-                    ? "border-red-500 ring-2 ring-red-400/50 bg-red-50/20"
-                    : isCooking
-                    ? "border-brand-red ring-1 ring-brand-red/30 bg-[#fdf8f6]"
-                    : isWarning
-                    ? "border-amber-400 bg-amber-50/20"
-                    : "border-border hover:border-brand-red/50"
-                }`}
+                className="bg-white border border-neutral-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
               >
-                <div className="space-y-3.5">
-                  {/* Header vé bếp: Mã đơn & Trạng thái */}
-                  <div className="flex items-center justify-between border-b border-border/80 pb-3">
-                    <span className="font-mono font-black text-xl text-ink tracking-tight">
-                      #{t.order_code}
-                    </span>
-                    <span
-                      className={`text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full ${
-                        isCooking
-                          ? "bg-brand-red text-white shadow-xs"
-                          : "bg-amber-500 text-white shadow-xs"
-                      }`}
-                    >
-                      {isCooking ? "🔥 ĐANG NẤU" : "⏳ CHỜ THẮP LỬA"}
-                    </span>
-                  </div>
+                <div>
+                  {/* Color Accent Strip */}
+                  <div className={`h-1.5 w-full ${topBarColor}`} />
 
-                  {/* Bộ đếm thời gian & Hình thức nhận món */}
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${
-                        isUrgent
-                          ? "bg-red-600 text-white animate-pulse"
-                          : isWarning
-                          ? "bg-amber-100 text-amber-900 border border-amber-300"
-                          : "bg-[#fdeae3] text-brand-red"
-                      }`}
-                    >
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>{elapsed} phút</span>
-                      {isUrgent && <AlertTriangle className="w-3.5 h-3.5 ml-1 text-white" />}
-                    </span>
-
-                    <span className="text-[11px] font-extrabold uppercase text-ink-muted">
-                      {t.fulfillment_type === "DELIVERY" ? "🛵 Giao Tận Nơi" : "🥡 Dùng Tại Bàn"}
-                    </span>
-                  </div>
-
-                  {/* Lời dặn chung của khách hàng (Nếu có) */}
-                  {t.customer_note && (
-                    <div className="p-3 bg-amber-100/90 border-2 border-amber-400 rounded-xl text-xs text-amber-950 flex items-start gap-2">
-                      <FileText className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
+                  <div className="p-4 space-y-3.5">
+                    {/* Ticket Header */}
+                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-neutral-200/80">
                       <div>
-                        <strong className="block font-black text-[10px] uppercase tracking-wider text-amber-900">
-                          LỜI DẶN ĐẶC BIỆT:
-                        </strong>
-                        <p className="font-bold italic leading-relaxed">&ldquo;{t.customer_note}&rdquo;</p>
+                        <span className="font-mono font-bold text-base text-neutral-900 block">
+                          #{t.order_code}
+                        </span>
+                        <span className="text-[11px] text-neutral-500 inline-flex items-center gap-1 mt-0.5">
+                          {t.fulfillment_type === "DELIVERY" ? (
+                            <>
+                              <Truck className="w-3 h-3" />
+                              <span>Giao tận nơi</span>
+                            </>
+                          ) : (
+                            <>
+                              <Store className="w-3 h-3" />
+                              <span>Tại quán</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col items-end gap-1">
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                            isCooking
+                              ? "bg-brand-red-light text-brand-red"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {isCooking ? "Đang nấu" : "Chờ nấu"}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold ${
+                            isUrgent
+                              ? "text-red-600"
+                              : isWarning
+                                ? "text-amber-600"
+                                : "text-neutral-500"
+                          }`}
+                        >
+                          <Clock className="w-3 h-3" />
+                          <span>{elapsed} phút</span>
+                        </span>
                       </div>
                     </div>
-                  )}
 
-                  {/* DANH SÁCH MÓN ĂN - CHỮ LỚN CHO ĐẦU BẾP DỄ NHÌN */}
-                  <div className="space-y-2.5 pt-1">
-                    {t.items.map((it, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-[#fff8f6] p-3 rounded-xl border border-[#e2beba]/60 space-y-1.5 shadow-2xs"
-                      >
-                        {/* Tên món & Số lượng cực lớn */}
-                        <div className="flex justify-between items-start gap-2">
-                          <span className="text-base sm:text-lg font-black text-ink leading-tight">
-                            {it.dish_name}
-                          </span>
-                          <span className="text-xl sm:text-2xl text-white bg-brand-red font-mono font-black px-2.5 py-0.5 rounded-lg shrink-0 shadow-xs">
-                            x{it.quantity}
-                          </span>
-                        </div>
-
-                        {/* Khẩu phần / Biến thể */}
-                        {it.variant_name && (
-                          <div className="inline-block text-xs font-bold text-amber-950 bg-amber-100/90 px-2 py-0.5 rounded-md border border-amber-300/60">
-                            Khẩu phần: <strong>{it.variant_name}</strong>
-                          </div>
-                        )}
-
-                        {/* Topping & Tùy chọn đi kèm */}
-                        {it.options && it.options.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-0.5">
-                            {it.options.map((o, oIdx) => (
-                              <span
-                                key={oIdx}
-                                className="bg-white px-2 py-0.5 rounded border border-border text-[11px] font-semibold text-ink"
-                              >
-                                {o.group_name}: <strong>{o.option_name}</strong>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Dặn dò riêng từng món */}
-                        {it.note && (
-                          <div className="p-1.5 bg-red-100/90 text-red-950 font-black text-[11px] rounded border border-red-300 block">
-                            ⚠️ Dặn món: {it.note}
-                          </div>
-                        )}
+                    {/* Customer Note */}
+                    {t.customer_note && (
+                      <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 block">
+                          Ghi chú đơn
+                        </span>
+                        <p className="font-medium mt-0.5">{t.customer_note}</p>
                       </div>
-                    ))}
+                    )}
+
+                    {/* Dish Items */}
+                    <div className="divide-y divide-neutral-100">
+                      {t.items.map((it, idx) => (
+                        <div key={idx} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-bold text-neutral-900 leading-snug">
+                              {it.dish_name}
+                            </span>
+                            <span className="font-mono font-bold text-sm text-brand-red bg-brand-red-light px-2 py-0.5 rounded-md shrink-0">
+                              ×{it.quantity}
+                            </span>
+                          </div>
+
+                          {it.variant_name && (
+                            <p className="text-xs text-neutral-600">
+                              Khẩu phần: <span className="font-medium text-neutral-800">{it.variant_name}</span>
+                            </p>
+                          )}
+
+                          {it.options && it.options.length > 0 && (
+                            <p className="text-[11px] text-neutral-500 leading-relaxed">
+                              + {it.options.map((o) => o.option_name).join(", ")}
+                            </p>
+                          )}
+
+                          {it.note && (
+                            <p className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200/80 px-2 py-1 rounded">
+                              Ghi chú món: {it.note}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                {/* 3. NÚT ĐIỀU PHỐI TRẠNG THÁI TO RÕ CHO ĐẦU BẾP (1 CHẠM LÀ XONG) */}
-                <div className="pt-4 border-t border-border mt-4">
+                {/* Action Button */}
+                <div className="p-3 border-t border-neutral-200/80 bg-neutral-50/70">
                   {!isCooking ? (
                     <Button
                       variant="primary"
                       size="md"
-                      className="w-full h-12 text-sm sm:text-base font-black bg-brand-red hover:bg-brand-red-hover text-white shadow-md active:scale-95 transition-all cursor-pointer rounded-xl flex items-center justify-center gap-2"
+                      className="w-full h-10 text-xs font-bold text-white rounded-lg cursor-pointer"
                       onClick={() => handleStartCooking(t.id)}
                       disabled={actionLoadingId === t.id}
                     >
-                      <Flame className="w-5 h-5 text-turmeric animate-bounce" />
-                      <span>{actionLoadingId === t.id ? "Đang Cập Nhật..." : "🔥 BẮT ĐẦU NẤU"}</span>
+                      <Flame className="w-4 h-4" />
+                      <span>
+                        {actionLoadingId === t.id ? "Đang cập nhật..." : "Bắt đầu nấu"}
+                      </span>
                     </Button>
                   ) : (
                     <Button
                       variant="herb"
                       size="md"
-                      className="w-full h-12 text-sm sm:text-base font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md active:scale-95 transition-all cursor-pointer rounded-xl flex items-center justify-center gap-2"
+                      className="w-full h-10 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
                       onClick={() => handleFinishCooking(t.id)}
                       disabled={actionLoadingId === t.id}
                     >
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span>{actionLoadingId === t.id ? "Đang Cập Nhật..." : "✅ ĐÃ NẤU XONG (BÁO READY)"}</span>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>
+                        {actionLoadingId === t.id ? "Đang cập nhật..." : "Hoàn tất chế biến"}
+                      </span>
                     </Button>
                   )}
                 </div>

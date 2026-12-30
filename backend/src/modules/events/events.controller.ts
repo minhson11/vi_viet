@@ -4,6 +4,8 @@ import {
   MessageEvent,
   Req,
   Logger,
+  UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -11,6 +13,7 @@ import { Observable } from 'rxjs';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { PrismaService } from '../../database/prisma.service.js';
 import { EventsService } from './events.service.js';
 
 @ApiTags('Sự kiện thời gian thực (SSE)')
@@ -22,6 +25,7 @@ export class EventsController {
     private readonly eventsService: EventsService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Public()
@@ -30,13 +34,30 @@ export class EventsController {
     summary:
       'Server-Sent Events stream cập nhật trạng thái đơn hàng thời gian thực (API-54)',
   })
-  sse(@Req() req: Request): Observable<MessageEvent> {
-    const user = this.extractUserFromRequest(req);
+  async sse(@Req() req: Request): Promise<Observable<MessageEvent>> {
+    const tokenUser = this.extractUserFromRequest(req);
+    if (!tokenUser?.id) {
+      throw new UnauthorizedException(
+        'Vui lòng đăng nhập để kết nối luồng sự kiện thời gian thực.',
+      );
+    }
+
+    const dbUser = await this.prisma.users.findUnique({
+      where: { id: BigInt(tokenUser.id) },
+      select: { role: true, status: true },
+    });
+    if (!dbUser || dbUser.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản của bạn đã bị khóa hoặc không tồn tại.',
+      );
+    }
+
+    const activeUser = { id: tokenUser.id, role: dbUser.role };
     this.logger.log(
-      `[SSE] Client connected: user=${user ? user.id : 'anonymous'} (role=${user ? user.role : 'none'})`,
+      `[SSE] Client connected: user=${activeUser.id} (role=${activeUser.role})`,
     );
 
-    return this.eventsService.getOrderEventsForUser(user);
+    return this.eventsService.getOrderEventsForUser(activeUser);
   }
 
   private extractUserFromRequest(

@@ -36,7 +36,7 @@ export const StaffSidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-64 bg-surface border-r border-border h-screen flex flex-col justify-between shrink-0 sticky top-0 z-30 select-none">
+    <aside className="w-64 bg-surface border-r border-border h-screen flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-30 select-none">
       {/* 1. Header Thương hiệu & Khu vực Bếp */}
       <div>
         <div className="h-16 px-5 border-b border-border flex items-center justify-between">
@@ -84,14 +84,14 @@ export const StaffSidebar: React.FC = () => {
                 className={cn(
                   "flex items-start gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer group",
                   isActive
-                    ? "bg-brand-red text-cream shadow-sm shadow-brand-red/20 font-bold"
+                    ? "bg-brand-red text-white shadow-sm shadow-brand-red/20 font-bold"
                     : "text-ink hover:bg-surface-hover hover:text-brand-red"
                 )}
               >
                 <Icon
                   className={cn(
                     "w-4 h-4 shrink-0 mt-0.5 transition-transform group-hover:scale-110",
-                    isActive ? "text-cream" : "text-brand-red"
+                    isActive ? "text-white" : "text-brand-red"
                   )}
                 />
                 <div className="flex-1 min-w-0">
@@ -99,7 +99,7 @@ export const StaffSidebar: React.FC = () => {
                   <p
                     className={cn(
                       "text-[10px] truncate mt-0.5 font-normal",
-                      isActive ? "text-cream/80" : "text-ink-muted"
+                      isActive ? "text-white/80" : "text-ink-muted"
                     )}
                   >
                     {item.subtitle}

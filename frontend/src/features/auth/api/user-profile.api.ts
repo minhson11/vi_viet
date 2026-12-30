@@ -98,15 +98,31 @@ export const userProfileApi = {
     try {
       const res = await httpClient.get<any>("/users/favorites");
       const list = Array.isArray(res) ? res : res?.items || [];
-      return list.map((f: any) => ({
-        id: f.id?.toString() || f.dish_id?.toString() || "",
-        dish_id: f.dish_id?.toString() || f.id?.toString() || "",
-        name: f.name || f.dishes?.name || "",
-        slug: f.slug || f.dishes?.slug || "",
-        base_price: Number(f.starting_price ?? f.base_price ?? f.dishes?.starting_price ?? 0),
-        image_url: f.cover_image || f.image_url || f.dishes?.cover_image || null,
-        category_name: f.category_name || f.dishes?.categories?.name || "",
-      }));
+      return list.map((f: any) => {
+        const dish = f.dish || f.dishes;
+        return {
+          id: f.id?.toString() || f.dish_id?.toString() || "",
+          dish_id: f.dish_id?.toString() || dish?.id?.toString() || f.id?.toString() || "",
+          name: f.name || dish?.name || "",
+          slug: f.slug || dish?.slug || "",
+          base_price: Number(
+            f.starting_price ??
+              f.base_price ??
+              dish?.starting_price ??
+              dish?.base_price ??
+              0
+          ),
+          image_url:
+            f.cover_image ||
+            f.image_url ||
+            dish?.primary_image ||
+            dish?.cover_image ||
+            dish?.image_url ||
+            null,
+          category_name:
+            f.category_name || dish?.category?.name || dish?.categories?.name || "",
+        };
+      });
     } catch {
       return [];
     }

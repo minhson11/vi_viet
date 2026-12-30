@@ -75,48 +75,46 @@ export default function StorefrontDishDetailPage({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-surface-low via-surface to-surface pb-20">
+    <div className="min-h-screen bg-[#faf7f5] pb-16">
       {/* 1. BREADCRUMB & TOP ACTIONS */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
-          {/* Breadcrumb Links */}
-          <nav className="flex items-center gap-2 text-xs font-medium text-ink-muted flex-wrap">
-            <Link href="/" className="hover:text-primary transition-colors">
-              Trang Chủ
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <nav className="flex items-center gap-1.5 text-xs text-ink-muted flex-wrap">
+            <Link href="/" className="hover:text-brand-red transition-colors">
+              Trang chủ
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-border" />
-            <Link href="/thuc-don" className="hover:text-primary transition-colors">
-              Thực Đơn Vị Việt
+            <Link href="/thuc-don" className="hover:text-brand-red transition-colors">
+              Thực đơn
             </Link>
             {dish.category && (
               <>
                 <ChevronRight className="w-3.5 h-3.5 text-border" />
                 <Link
                   href={`/thuc-don?category=${dish.category.slug || dish.category.id}`}
-                  className="hover:text-primary transition-colors"
+                  className="hover:text-brand-red transition-colors"
                 >
                   {dish.category.name}
                 </Link>
               </>
             )}
             <ChevronRight className="w-3.5 h-3.5 text-border" />
-            <span className="text-primary font-bold truncate max-w-[200px] sm:max-w-xs">
+            <span className="text-ink font-semibold truncate max-w-[200px] sm:max-w-xs">
               {dish.name}
             </span>
           </nav>
 
-          {/* Action Buttons: Chia sẻ & Yêu thích */}
           <div className="flex items-center gap-2 self-end sm:self-auto">
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-white text-xs font-semibold text-ink-muted hover:text-primary hover:border-primary/40 transition-all shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-white text-xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
               title="Sao chép liên kết món ăn"
             >
               {copiedLink ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Đã sao chép link</span>
+                  <span className="text-emerald-700">Đã sao chép</span>
                 </>
               ) : (
                 <>
@@ -129,30 +127,34 @@ export default function StorefrontDishDetailPage({
             <button
               type="button"
               onClick={handleToggleFavorite}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all shadow-2xs cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                 isFavorite
                   ? "border-red-200 bg-red-50 text-red-600"
                   : "border-border bg-white text-ink-muted hover:text-red-500 hover:border-red-200"
               }`}
-              title={isFavorite ? "Đã lưu vào danh sách yêu thích" : "Lưu vào món ăn yêu thích"}
+              title={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
             >
               <Heart className={`w-3.5 h-3.5 ${isFavorite ? "fill-red-500 text-red-500" : ""}`} />
-              <span>{isFavorite ? "Đã Thích" : "Yêu Thích"}</span>
+              <span>{isFavorite ? "Đã thích" : "Yêu thích"}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 2. KHUNG CHI TIẾT CHÍNH: GALLERY (7 CỘT) + CUSTOMIZER FORM (5 CỘT) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          <DishHeroGallery
-            dish={dish}
-            galleryImages={galleryImages}
-            selectedImageIndex={selectedImageIndex}
-            onSelectImageIndex={setSelectedImageIndex}
-            currentImageUrl={currentImageUrl}
-          />
+      {/* 2. KHUNG CHI TIẾT CHÍNH: TRÁI (GALLERY + 3 TAB) | PHẢI (CUSTOMIZER STICKY) */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          <div className="lg:col-span-6 space-y-5">
+            <DishHeroGallery
+              dish={dish}
+              galleryImages={galleryImages}
+              selectedImageIndex={selectedImageIndex}
+              onSelectImageIndex={setSelectedImageIndex}
+              currentImageUrl={currentImageUrl}
+            />
+
+            <DishStoryTabs dish={dish} reviews={reviews} />
+          </div>
 
           <DishCustomizerForm
             dish={dish}
@@ -174,10 +176,7 @@ export default function StorefrontDishDetailPage({
         </div>
       </div>
 
-      {/* 3. TABS: CÂU CHUYỆN DI SẢN, NGUYÊN LIỆU & ĐÁNH GIÁ */}
-      <DishStoryTabs dish={dish} reviews={reviews} />
-
-      {/* 4. MÓN ĂN GỢI Ý DÙNG KÈM */}
+      {/* 3. MÓN ĂN GỢI Ý DÙNG KÈM */}
       <DishRelatedSlider relatedDishes={relatedDishes} />
     </div>
   );

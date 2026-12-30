@@ -51,6 +51,15 @@ export interface TopDishesResponse {
   }>;
 }
 
+export interface DashboardKpisResponse {
+  category_count: number;
+  dish_count: number;
+  kitchen_queue_count: number;
+  customer_count: number;
+  review_count: number;
+  average_rating: number;
+}
+
 export const reportsApi = {
   getSummary: async (params?: { from?: string; to?: string }) => {
     return httpClient.get<ReportSummaryResponse>("/admin/reports/summary", {
@@ -66,5 +75,9 @@ export const reportsApi = {
     return httpClient.get<TopDishesResponse>("/admin/reports/top-dishes", {
       params,
     });
+  },
+
+  getDashboardKpis: async () => {
+    return httpClient.get<DashboardKpisResponse>("/admin/reports/dashboard-kpis");
   },
 };

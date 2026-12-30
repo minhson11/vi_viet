@@ -20,6 +20,8 @@ export interface SerializedOrderItem {
   dish_id: string;
   variant_id: string;
   dish_name: string;
+  dish_slug?: string | null;
+  dish_image?: string | null;
   variant_name: string;
   base_price: number;
   options_price: number;
@@ -119,6 +121,9 @@ export class OrderMapper {
         dish_id: item.dish_id.toString(),
         variant_id: item.variant_id.toString(),
         dish_name: item.dish_name,
+        dish_slug: item.dish_variants?.dishes?.slug ?? null,
+        dish_image:
+          item.dish_variants?.dishes?.dish_images?.[0]?.asset_path ?? null,
         variant_name: item.variant_name,
         base_price: Number(item.base_price),
         options_price: Number(item.options_price),

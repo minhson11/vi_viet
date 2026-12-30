@@ -1,4 +1,5 @@
 import { httpClient } from "@/lib/http/client";
+import type { DeliveryQuote } from "../utils/delivery-pricing";
 
 export interface StoreSettings {
   id: string;
@@ -27,6 +28,22 @@ export const storeSettingsApi = {
   async getPublicSettings(): Promise<StoreSettings | null> {
     try {
       return await httpClient.get<StoreSettings>("/store");
+    } catch {
+      return null;
+    }
+  },
+
+  async getDeliveryQuote(params: {
+    subtotal: number;
+    latitude?: number | null;
+    longitude?: number | null;
+  }): Promise<DeliveryQuote | null> {
+    try {
+      return await httpClient.post<DeliveryQuote>("/store/delivery-quote", {
+        subtotal: params.subtotal,
+        ...(typeof params.latitude === "number" ? { latitude: params.latitude } : {}),
+        ...(typeof params.longitude === "number" ? { longitude: params.longitude } : {}),
+      });
     } catch {
       return null;
     }

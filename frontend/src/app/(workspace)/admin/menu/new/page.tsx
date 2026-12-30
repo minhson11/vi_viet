@@ -195,7 +195,15 @@ export default function NewDishPage() {
             >
               Bộ sưu tập ảnh
             </TabTrigger>
-            <TabTrigger value="tags" icon={<TagIcon className="w-4 h-4" />}>
+            <TabTrigger
+              value="tags"
+              icon={<TagIcon className="w-4 h-4" />}
+              badge={
+                <span className="text-[10px] bg-brand-red/10 text-brand-red px-1.5 py-0.2 rounded-full font-bold ml-1">
+                  {selectedTagIds.length}
+                </span>
+              }
+            >
               Gắn thẻ & Phân loại
             </TabTrigger>
             <TabTrigger

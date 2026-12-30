@@ -212,11 +212,17 @@ class HttpClient {
 
       const contentType = response.headers.get("content-type");
       const isJson = contentType && contentType.includes("application/json");
-      const data = responseType === "blob"
-        ? await response.blob()
-        : isJson
-          ? await response.json()
-          : await response.text();
+      let data: unknown;
+      if (response.status === 204 || response.headers.get("content-length") === "0") {
+        data = undefined;
+      } else if (responseType === "blob") {
+        data = await response.blob();
+      } else if (isJson) {
+        const text = await response.text();
+        data = text ? JSON.parse(text) : undefined;
+      } else {
+        data = await response.text();
+      }
 
       if (!response.ok) {
         let errorMsg = "Yêu cầu thất bại";

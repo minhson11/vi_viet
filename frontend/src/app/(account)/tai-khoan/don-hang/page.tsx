@@ -15,8 +15,7 @@ import {
   CheckCircle2,
   XCircle,
   RotateCcw,
-  Sparkles,
-  ShieldCheck,
+  Utensils,
 } from "lucide-react";
 import { ordersApi, Order } from "@/features/orders/api/orders.api";
 
@@ -176,7 +175,7 @@ export default function AccountOrdersPage() {
       case "CONFIRMED":
         return <Badge variant="info" size="sm">Quán đã tiếp nhận</Badge>;
       case "PREPARING":
-        return <Badge variant="brand" size="sm">Bếp Mẹ đang nấu</Badge>;
+        return <Badge variant="brand" size="sm">Đang chế biến</Badge>;
       case "READY":
         return (
           <Badge
@@ -214,24 +213,21 @@ export default function AccountOrdersPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-border pb-3">
+      <div className="flex items-center justify-between border-b border-border/60 pb-3.5">
         <div>
-          <h1 className="text-lg font-bold text-ink flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5 text-brand-red" />
-            <span>Lịch sử đơn hàng</span>
-          </h1>
-          <p className="text-xs text-ink-muted">
-            Theo dõi lộ trình giao hàng, hóa đơn và tiến độ hoàn tiền các bữa ăn
+          <h1 className="text-lg font-bold text-ink">Đơn hàng của tôi</h1>
+          <p className="text-xs text-ink-muted mt-0.5">
+            Theo dõi trạng thái đơn, hóa đơn và hoàn tiền
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={loadMyOrders} disabled={isLoading}>
+        <Button variant="outline" size="sm" onClick={loadMyOrders} disabled={isLoading} className="rounded-lg">
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
         </Button>
       </div>
 
       {/* Tabs bar */}
-      <div className="border-b border-border -mx-2 px-2 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1 min-w-max pb-2">
+      <div className="border-b border-border/60 -mx-1 px-1 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 min-w-max pb-2.5">
           {tabs.map((t) => {
             const count = counts[t.key] || 0;
             const isActive = activeTab === t.key;
@@ -239,20 +235,20 @@ export default function AccountOrdersPage() {
               <button
                 key={t.key}
                 onClick={() => setActiveTab(t.key)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? "bg-brand-red text-cream shadow-xs"
-                    : "text-ink-muted hover:text-ink hover:bg-surface-hover"
+                    ? "bg-brand-red text-white"
+                    : "text-ink-muted hover:text-ink hover:bg-[#faf7f5]"
                 }`}
               >
                 {t.icon}
                 <span>{t.label}</span>
                 {count > 0 && (
                   <span
-                    className={`ml-1 text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                    className={`ml-0.5 text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                       isActive
-                        ? "bg-cream/20 text-cream"
-                        : "bg-surface-hover text-ink border border-border"
+                        ? "bg-white/20 text-white"
+                        : "bg-[#faf7f5] text-ink border border-border"
                     }`}
                   >
                     {count}
@@ -301,7 +297,7 @@ export default function AccountOrdersPage() {
             return (
               <div
                 key={ord.id || ord.order_code}
-                className="border border-border rounded-xl p-4 bg-surface hover:border-brand-red/40 transition-colors space-y-3 shadow-2xs"
+                className="border border-border/80 rounded-xl p-4 bg-white hover:border-brand-red/40 transition-colors space-y-3"
               >
                 {/* Order Top Line */}
                 <div className="flex items-center justify-between">
@@ -316,13 +312,47 @@ export default function AccountOrdersPage() {
                   {getStatusBadge(ord)}
                 </div>
 
-                {/* Items preview */}
+                {/* Items preview with dish thumbnails */}
                 {ord.items && ord.items.length > 0 && (
-                  <p className="text-xs text-ink font-medium leading-relaxed">
-                    {ord.items
-                      .map((it) => `${it.quantity}x ${it.dish_name}`)
-                      .join(", ")}
-                  </p>
+                  <div className="divide-y divide-border/50">
+                    {ord.items.map((it) => (
+                      <div
+                        key={it.id}
+                        className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-12 rounded-lg overflow-hidden border border-border/70 bg-[#faf7f5] shrink-0 flex items-center justify-center">
+                            {it.dish_image ? (
+                              <img
+                                src={it.dish_image}
+                                alt={it.dish_name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Utensils className="w-4 h-4 text-ink-light" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-ink truncate">
+                              {it.dish_name}
+                            </p>
+                            <p className="text-[11px] text-ink-muted truncate">
+                              {it.variant_name ? `${it.variant_name} · ` : ""}
+                              SL: {it.quantity}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-mono font-semibold text-ink shrink-0">
+                          {formatVND(
+                            Number(
+                              it.line_total ??
+                                (it.unit_price || it.base_price || 0) * it.quantity
+                            )
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 {/* SPECIAL REFUND BANNER (Nếu đơn đã hoàn tiền hoặc đang chờ hoàn) */}

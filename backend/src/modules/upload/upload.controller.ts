@@ -12,6 +12,7 @@ import { CloudinaryService } from './cloudinary/cloudinary.service.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
+import { assertValidImageBuffer } from '../../common/utils/file-signature.util.js';
 
 const ALLOWED_FOLDERS = ['dishes', 'categories', 'avatars', 'banners'];
 
@@ -50,6 +51,7 @@ export class UploadController {
         'Vui lòng chọn file ảnh để tải lên (field name: "file")',
       );
     }
+    assertValidImageBuffer(file.buffer);
 
     const cleanFolder = folder?.trim().toLowerCase();
     if (cleanFolder && !ALLOWED_FOLDERS.includes(cleanFolder)) {

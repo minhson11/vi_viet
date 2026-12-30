@@ -78,26 +78,32 @@ export default function AccountAddressPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-border pb-3">
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-3.5">
         <div>
-          <h1 className="text-lg font-bold text-ink">Sổ địa chỉ giao hàng</h1>
-          <p className="text-xs text-ink-muted">Quản lý các địa chỉ nhận món để đặt nhanh hơn</p>
+          <h1 className="text-lg font-bold text-ink">Sổ địa chỉ</h1>
+          <p className="text-xs text-ink-muted mt-0.5">
+            Lưu sẵn địa chỉ để chọn nhanh khi đặt hàng
+          </p>
         </div>
         <Button
           variant="primary"
           size="sm"
           onClick={() => setShowAddForm(!showAddForm)}
+          className="rounded-lg text-white"
         >
           <Plus className="w-4 h-4" />
-          <span>{showAddForm ? "Đóng form" : "Thêm địa chỉ mới"}</span>
+          <span>{showAddForm ? "Đóng" : "Thêm địa chỉ"}</span>
         </Button>
       </div>
 
       {showAddForm && (
-        <form onSubmit={handleCreate} className="bg-surface border border-border rounded-xl p-5 space-y-4 shadow-sm">
-          <h3 className="font-bold text-sm text-ink">Địa chỉ giao hàng mới</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form
+          onSubmit={handleCreate}
+          className="bg-[#faf7f5] border border-border/80 rounded-xl p-4 space-y-3.5"
+        >
+          <h3 className="font-bold text-sm text-ink">Thêm địa chỉ mới</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Input
               label="Họ tên người nhận"
               value={recipientName}
@@ -114,29 +120,38 @@ export default function AccountAddressPage() {
             />
           </div>
           <Input
-            label="Địa chỉ chi tiết (Số nhà, tên toà nhà, đường, quận/huyện)"
+            label="Địa chỉ chi tiết"
             value={addressLine}
             onChange={(e) => setAddressLine(e.target.value)}
-            placeholder="Số 10, Ngõ 123 Đường Cầu Giấy, Phường Quan Hoa, Cầu Giấy, Hà Nội"
+            placeholder="Số nhà, đường, phường/xã, quận/huyện..."
             required
           />
-          <div className="flex items-center gap-2">
+          <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
             <input
               type="checkbox"
-              id="isDefault"
               checked={isDefault}
               onChange={(e) => setIsDefault(e.target.checked)}
-              className="w-4 h-4 text-brand-red rounded"
+              className="accent-brand-red rounded"
             />
-            <label htmlFor="isDefault" className="text-xs font-semibold text-ink cursor-pointer">
-              Đặt làm địa chỉ giao hàng mặc định
-            </label>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setShowAddForm(false)}>
+            <span>Đặt làm địa chỉ mặc định</span>
+          </label>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAddForm(false)}
+              className="rounded-lg"
+            >
               Hủy
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={isSubmitting}
+              className="rounded-lg text-white"
+            >
               {isSubmitting ? "Đang lưu..." : "Lưu địa chỉ"}
             </Button>
           </div>
@@ -144,38 +159,33 @@ export default function AccountAddressPage() {
       )}
 
       {isLoading ? (
-        <div className="py-12 text-center text-xs text-ink-muted">
-          Đang nạp sổ địa chỉ...
-        </div>
+        <div className="py-10 text-center text-xs text-ink-muted">Đang tải...</div>
       ) : addresses.length === 0 ? (
-        <div className="border border-dashed border-border rounded-xl p-8 text-center space-y-2">
-          <MapPin className="w-8 h-8 text-ink-muted mx-auto opacity-40" />
-          <p className="text-sm font-semibold text-ink">Bạn chưa lưu địa chỉ giao hàng nào</p>
+        <div className="border border-dashed border-border rounded-xl p-8 text-center space-y-1.5">
+          <MapPin className="w-7 h-7 text-ink-light mx-auto" />
+          <p className="text-sm font-semibold text-ink">Chưa có địa chỉ nào</p>
           <p className="text-xs text-ink-muted">
-            Thêm địa chỉ ngay để nhận món ăn nóng hổi nhanh chóng tại nhà hoặc công sở.
+            Thêm địa chỉ để rút ngắn thao tác ở bước thanh toán.
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-border/60 border border-border/80 rounded-xl overflow-hidden">
           {addresses.map((a) => (
             <div
               key={a.id}
-              className="border border-border rounded-xl p-4 bg-surface hover:border-brand-red/40 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+              className="p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="flex items-start gap-3">
-                <MapPin className="w-5 h-5 text-brand-red shrink-0 mt-0.5" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-ink">{a.recipient_name}</span>
-                    {a.is_default && (
-                      <span className="text-[10px] bg-brand-red/10 text-brand-red px-2 py-0.5 rounded font-bold">
-                        Mặc định
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-ink mt-1 font-mono">{a.phone}</p>
-                  <p className="text-xs text-ink-muted mt-0.5">{a.address_line}</p>
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-sm text-ink">{a.recipient_name}</span>
+                  <span className="text-xs text-ink-muted font-mono">· {a.phone}</span>
+                  {a.is_default && (
+                    <span className="text-[10px] bg-brand-red/10 text-brand-red px-2 py-0.5 rounded font-semibold">
+                      Mặc định
+                    </span>
+                  )}
                 </div>
+                <p className="text-xs text-ink-muted">{a.address_line}</p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
@@ -184,17 +194,18 @@ export default function AccountAddressPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleSetDefault(a.id)}
-                    className="text-xs"
+                    className="text-xs rounded-lg"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                    Đặt mặc định
+                    Mặc định
                   </Button>
                 )}
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => handleDelete(a.id)}
-                  className="text-xs text-red-600 hover:bg-red-50"
+                  className="text-xs text-red-600 hover:bg-red-50 rounded-lg"
+                  title="Xóa địa chỉ"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </Button>

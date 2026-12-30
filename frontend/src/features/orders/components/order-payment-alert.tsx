@@ -58,7 +58,7 @@ export function OrderPaymentAlert({
           size="md"
           onClick={onPayVnpay}
           disabled={isPaying || (secondsLeft !== null && secondsLeft <= 0)}
-          className="bg-brand-red hover:bg-brand-red/90 text-cream font-bold shadow-md flex items-center gap-2"
+          className="bg-brand-red hover:bg-brand-red/90 text-white font-bold shadow-md flex items-center gap-2"
         >
           <ExternalLink className="w-4 h-4" />
           <span>{isPaying ? "Đang mở cổng VNPay..." : "Thanh toán VNPay ngay"}</span>

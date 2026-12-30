@@ -1,10 +1,39 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Phone, Mail, MapPin } from "lucide-react";
+import { storeSettingsApi } from "@/features/admin-settings/api/store-settings.api";
+import {
+  StoreBranch,
+  normalizeDeliveryRules,
+} from "@/features/admin-settings/utils/delivery-pricing";
 
 export const StorefrontFooter: React.FC = () => {
+  const [branches, setBranches] = useState<StoreBranch[]>([]);
+  const [fallbackAddress, setFallbackAddress] = useState<string>(
+    "123 Đường Ẩm Thực, Quận 1, TP. Hồ Chí Minh"
+  );
+  const [hotline, setHotline] = useState<string>("1900 8888");
+
+  useEffect(() => {
+    let active = true;
+    storeSettingsApi
+      .getPublicSettings()
+      .then((settings) => {
+        if (!active || !settings) return;
+        const rules = normalizeDeliveryRules(settings.delivery_rules);
+        const activeBranches = rules.branches.filter((b) => b.is_active !== false);
+        setBranches(activeBranches);
+        if (settings.address) setFallbackAddress(settings.address);
+        if (settings.phone) setHotline(settings.phone);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <footer id="contact" className="bg-[#1c1917] text-white border-t border-[#e2beba]/20 overflow-hidden scroll-mt-20">
       {/* ================= LƯỚI THÔNG TIN CHÍNH (4 KHỐI) ================= */}
@@ -121,26 +150,39 @@ export const StorefrontFooter: React.FC = () => {
               Hệ Thống Bếp Trung Tâm &amp; Hotline
             </h4>
             <div className="space-y-3 text-xs text-white/70">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" />
-                <div>
-                  <strong className="text-white block">Hà Nội Atelier:</strong>
-                  <span>Số 12 Tràng Tiền, Phường Tràng Tiền, Quận Hoàn Kiếm, Hà Nội</span>
+              {branches.length > 0 ? (
+                branches.map((branch) => (
+                  <div key={branch.id} className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="text-white block">{branch.name}:</strong>
+                      <span>{branch.address}</span>
+                      {branch.phone && (
+                        <span className="block text-[11px] text-white/55 font-mono mt-0.5">
+                          SĐT: {branch.phone}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="text-white block">Bếp Trung Tâm Vị Việt:</strong>
+                    <span>{fallbackAddress}</span>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" />
-                <div>
-                  <strong className="text-white block">Sài Gòn Atelier:</strong>
-                  <span>Số 88 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</span>
-                </div>
-              </div>
+              )}
               <div className="flex items-center gap-2.5 pt-2 border-t border-white/10">
                 <Phone className="w-4 h-4 text-primary shrink-0" />
                 <div>
                   <span className="text-white/60">Hotline Đặt Món Giao Nhanh: </span>
-                  <a href="tel:19008888" className="font-bold text-white hover:text-gold">
-                    1900 8888 (24/7)
+                  <a
+                    href={`tel:${hotline.replace(/\s+/g, "")}`}
+                    className="font-bold text-white hover:text-gold"
+                  >
+                    {hotline}
                   </a>
                 </div>
               </div>

@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
   BadRequestException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -43,6 +44,57 @@ export class AuthService {
       email_verified_at: user.email_verified_at,
       created_at: user.created_at,
     };
+  }
+
+  // Gửi email xác thực / khôi phục mật khẩu qua Resend API (không cần thêm dependency)
+  private async deliverAuthEmail(params: {
+    to: string;
+    subject: string;
+    link: string;
+    tag: string;
+  }): Promise<void> {
+    const resendApiKey = this.configService.get<string>('RESEND_API_KEY')?.trim();
+    const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+
+    if (resendApiKey) {
+      const from =
+        this.configService.get<string>('EMAIL_FROM')?.trim() ||
+        'Vị Việt <no-reply@viviet.vn>';
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [params.to],
+          subject: params.subject,
+          html: `<p>Xin chào,</p><p>Vui lòng nhấn vào liên kết sau để tiếp tục:</p><p><a href="${params.link}">${params.link}</a></p>`,
+        }),
+      });
+      if (!response.ok) {
+        const body = await response.text().catch(() => '');
+        this.logger.error(
+          `[${params.tag}] Resend email failed (${response.status}): ${body}`,
+        );
+        throw new ServiceUnavailableException(
+          'Không thể gửi email lúc này. Vui lòng thử lại sau.',
+        );
+      }
+      return;
+    }
+
+    if (isProd) {
+      this.logger.error(
+        `[${params.tag}] RESEND_API_KEY chưa được cấu hình trên production.`,
+      );
+      throw new ServiceUnavailableException(
+        'Dịch vụ gửi email hiện chưa được cấu hình. Vui lòng liên hệ hỗ trợ.',
+      );
+    }
+
+    this.logger.log(`[${params.tag}] Link generated for ${params.to}: ${params.link}`);
   }
 
   // Băm SHA-256 cho refresh token trước khi lưu CSDL
@@ -212,6 +264,11 @@ export class AuthService {
 
       if (!matched) {
         matched = await tx.users.findUnique({ where: { email } });
+        if (matched && !identity.emailVerified) {
+          throw new ConflictException(
+            'Email này đã được đăng ký bằng mật khẩu. Vui lòng đăng nhập bằng mật khẩu hoặc dùng tài khoản mạng xã hội đã xác minh email.',
+          );
+        }
       }
 
       if (matched) {
@@ -386,16 +443,12 @@ export class AuthService {
         this.configService.get<string>('PUBLIC_APP_ORIGIN') ||
         'http://localhost:3000';
       const resetLink = `${frontendUrl}/dat-lai-mat-khau?token=${rawToken}`;
-      const isDev = this.configService.get<string>('NODE_ENV') !== 'production';
-      if (isDev) {
-        this.logger.log(
-          `[ForgotPassword] Reset password link generated for ${user.email}: ${resetLink}`,
-        );
-      } else {
-        this.logger.log(
-          `[ForgotPassword] Reset password token generated successfully for ${user.email}`,
-        );
-      }
+      await this.deliverAuthEmail({
+        to: user.email,
+        subject: 'Khôi phục mật khẩu Vị Việt',
+        link: resetLink,
+        tag: 'ForgotPassword',
+      });
     }
 
     // Luôn trả thông báo chung để chống timing attack / email enumeration
@@ -540,16 +593,12 @@ export class AuthService {
       this.configService.get<string>('PUBLIC_APP_ORIGIN') ||
       'http://localhost:3000';
     const verifyLink = `${frontendUrl}/xac-minh-email?token=${rawToken}`;
-    const isDev = this.configService.get<string>('NODE_ENV') !== 'production';
-    if (isDev) {
-      this.logger.log(
-        `[VerifyEmail] Email verification link generated for ${user.email}: ${verifyLink}`,
-      );
-    } else {
-      this.logger.log(
-        `[VerifyEmail] Email verification token generated successfully for ${user.email}`,
-      );
-    }
+    await this.deliverAuthEmail({
+      to: user.email,
+      subject: 'Xác minh địa chỉ email Vị Việt',
+      link: verifyLink,
+      tag: 'VerifyEmail',
+    });
 
     return {
       message: 'Đã tạo liên kết xác minh email mới và gửi tới bạn.',

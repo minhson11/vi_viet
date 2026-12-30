@@ -89,6 +89,7 @@ export class OrderStateMachineService {
 
         // Tự động tạo yêu cầu hoàn tiền nếu đơn hàng đã được thanh toán thành công
         if (order.payment_status === orders_payment_status.PAID) {
+          updateData.payment_status = orders_payment_status.REFUND_PENDING;
           const payment = await tx.payments.findFirst({
             where: { order_id: oId, status: payments_status.SUCCEEDED },
             orderBy: { id: 'desc' },

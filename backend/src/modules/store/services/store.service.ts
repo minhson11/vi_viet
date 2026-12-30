@@ -2,6 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { UpdateStoreDto } from '../dto/update-store.dto.js';
 import { Prisma } from '@prisma/client';
+import {
+  calculateDeliveryQuote,
+  DEFAULT_DELIVERY_RULES,
+  DeliveryQuote,
+  normalizeDeliveryRules,
+} from '../domain/delivery-pricing.policy.js';
+import { DeliveryQuoteDto } from '../dto/delivery-quote.dto.js';
+import { invalidateStoreSettingsCache } from '../../orders/infrastructure/persistence/store-settings-query.service.js';
 
 export interface StoreResponse {
   id: string;
@@ -24,11 +32,7 @@ const DEFAULT_SETTINGS = {
     monday_friday: '07:00 - 22:00',
     saturday_sunday: '06:30 - 23:00',
   },
-  delivery_rules: {
-    base_fee: 20000,
-    free_shipping_threshold: 300000,
-    max_distance_km: 15,
-  },
+  delivery_rules: DEFAULT_DELIVERY_RULES,
   accepting_orders: true,
   payment_timeout_minutes: 15,
 };
@@ -36,6 +40,7 @@ const DEFAULT_SETTINGS = {
 @Injectable()
 export class StoreService {
   private readonly logger = new Logger(StoreService.name);
+  private cachedStore: { data: StoreResponse; expiresAt: number } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -55,9 +60,16 @@ export class StoreService {
   }
 
   async getStore(): Promise<StoreResponse> {
+    const now = Date.now();
+    if (this.cachedStore && now < this.cachedStore.expiresAt) {
+      return this.cachedStore.data;
+    }
+
     const existing = await this.prisma.store_settings.findFirst();
     if (existing) {
-      return this.serialize(existing);
+      const serialized = this.serialize(existing);
+      this.cachedStore = { data: serialized, expiresAt: now + 30_000 };
+      return serialized;
     }
 
     // Tự động khởi tạo cấu hình mặc định nếu chưa có bản ghi
@@ -69,13 +81,26 @@ export class StoreService {
         phone: DEFAULT_SETTINGS.phone,
         opening_hours: DEFAULT_SETTINGS.opening_hours as Prisma.InputJsonValue,
         delivery_rules:
-          DEFAULT_SETTINGS.delivery_rules as Prisma.InputJsonValue,
+          DEFAULT_SETTINGS.delivery_rules as unknown as Prisma.InputJsonValue,
         accepting_orders: DEFAULT_SETTINGS.accepting_orders,
         payment_timeout_minutes: DEFAULT_SETTINGS.payment_timeout_minutes,
       },
     });
 
-    return this.serialize(created);
+    const serialized = this.serialize(created);
+    this.cachedStore = { data: serialized, expiresAt: now + 30_000 };
+    return serialized;
+  }
+
+  async getDeliveryQuote(dto: DeliveryQuoteDto): Promise<DeliveryQuote> {
+    const store = await this.getStore();
+    const rules = normalizeDeliveryRules(store.delivery_rules);
+    return calculateDeliveryQuote({
+      rules,
+      subtotal: dto.subtotal,
+      latitude: dto.latitude,
+      longitude: dto.longitude,
+    });
   }
 
   async updateStore(dto: UpdateStoreDto): Promise<StoreResponse> {
@@ -91,7 +116,7 @@ export class StoreService {
           opening_hours: (dto.opening_hours ||
             DEFAULT_SETTINGS.opening_hours) as Prisma.InputJsonValue,
           delivery_rules: (dto.delivery_rules ||
-            DEFAULT_SETTINGS.delivery_rules) as Prisma.InputJsonValue,
+            DEFAULT_SETTINGS.delivery_rules) as unknown as Prisma.InputJsonValue,
           accepting_orders:
             dto.accepting_orders ?? DEFAULT_SETTINGS.accepting_orders,
           payment_timeout_minutes:
@@ -99,6 +124,8 @@ export class StoreService {
             DEFAULT_SETTINGS.payment_timeout_minutes,
         },
       });
+      this.cachedStore = null;
+      invalidateStoreSettingsCache();
       return this.serialize(created);
     }
 
@@ -121,6 +148,8 @@ export class StoreService {
       data,
     });
 
+    this.cachedStore = null;
+    invalidateStoreSettingsCache();
     return this.serialize(updated);
   }
 }

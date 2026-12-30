@@ -7,6 +7,8 @@ export interface CheckoutPayload {
   recipient_name: string;
   recipient_phone: string;
   delivery_address?: string;
+  delivery_latitude?: number;
+  delivery_longitude?: number;
   delivery_note?: string;
   customer_note?: string;
   coupon_code?: string;
@@ -25,6 +27,8 @@ export interface OrderItem {
   dish_id?: string;
   variant_id?: string;
   dish_name: string;
+  dish_slug?: string | null;
+  dish_image?: string | null;
   variant_name?: string;
   quantity: number;
   unit_price?: number;

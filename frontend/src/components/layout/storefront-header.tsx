@@ -205,8 +205,9 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           {/* D. Nút Giỏ Hàng nổi bật */}
           <button
             type="button"
+            data-cart-target="true"
             onClick={handleCartClick}
-            className="cursor-pointer inline-flex items-center gap-2 bg-gradient-to-r from-brand-red to-brand-red-hover hover:from-brand-red-hover hover:to-brand-red text-cream text-xs font-bold uppercase tracking-wider px-3.5 sm:px-4 py-2 rounded-full shadow-md shadow-brand-red/20 active:scale-95 transition-all shrink-0 whitespace-nowrap"
+            className="cursor-pointer inline-flex items-center gap-2 bg-gradient-to-r from-brand-red to-brand-red-hover hover:from-brand-red-hover hover:to-brand-red text-white text-xs font-bold uppercase tracking-wider px-3.5 sm:px-4 py-2 rounded-full shadow-md shadow-brand-red/20 active:scale-95 transition-all shrink-0 whitespace-nowrap"
             title="Xem giỏ hàng"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" />

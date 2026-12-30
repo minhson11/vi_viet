@@ -40,6 +40,11 @@ export const catalogApi = {
         slug: d.slug,
         description: d.description || null,
         base_price: Number(d.starting_price ?? d.base_price ?? d.dish_variants?.[0]?.price ?? 0),
+        default_variant_id:
+          d.default_variant_id?.toString() ||
+          d.variants?.[0]?.id?.toString() ||
+          d.dish_variants?.[0]?.id?.toString() ||
+          null,
         image_url:
           typeof d.cover_image === "object" && d.cover_image?.asset_path
             ? d.cover_image.asset_path
@@ -75,6 +80,11 @@ export const catalogApi = {
         slug: d.slug,
         description: d.description || null,
         base_price: Number(d.starting_price ?? d.base_price ?? d.dish_variants?.[0]?.price ?? 0),
+        default_variant_id:
+          d.default_variant_id?.toString() ||
+          d.variants?.[0]?.id?.toString() ||
+          d.dish_variants?.[0]?.id?.toString() ||
+          null,
         image_url:
           typeof d.cover_image === "object" && d.cover_image?.asset_path
             ? d.cover_image.asset_path

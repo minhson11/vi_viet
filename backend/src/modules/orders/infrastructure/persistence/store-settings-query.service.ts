@@ -1,19 +1,29 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../../database/prisma.service.js';
+import {
+  NormalizedDeliveryRules,
+  normalizeDeliveryRules,
+} from '../../../store/domain/delivery-pricing.policy.js';
+
+let sharedCachedSettings: {
+  data: {
+    paymentTimeoutMinutes: number;
+    defaultDeliveryFee: number;
+    freeShippingThreshold: number;
+    acceptingOrders: boolean;
+    deliveryRules: NormalizedDeliveryRules;
+  };
+  expiresAt: number;
+} | null = null;
+
+export function invalidateStoreSettingsCache(): void {
+  sharedCachedSettings = null;
+}
 
 @Injectable()
 export class StoreSettingsQueryService {
   private readonly logger = new Logger(StoreSettingsQueryService.name);
-  private cachedSettings: {
-    data: {
-      paymentTimeoutMinutes: number;
-      defaultDeliveryFee: number;
-      freeShippingThreshold: number;
-      acceptingOrders: boolean;
-    };
-    expiresAt: number;
-  } | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -21,19 +31,25 @@ export class StoreSettingsQueryService {
   ) {}
 
   public invalidateCache(): void {
-    this.cachedSettings = null;
+    invalidateStoreSettingsCache();
   }
 
   async getSettings() {
     const now = Date.now();
-    if (this.cachedSettings && now < this.cachedSettings.expiresAt) {
-      return this.cachedSettings.data;
+    if (sharedCachedSettings && now < sharedCachedSettings.expiresAt) {
+      return sharedCachedSettings.data;
     }
 
     const fallbackTimeout =
       Number(this.config.get<string>('PAYMENT_TIMEOUT_MINUTES', '15')) || 15;
     const fallbackDeliveryFee =
       Number(this.config.get<string>('DEFAULT_DELIVERY_FEE', '20000')) || 20000;
+    const fallbackRules = normalizeDeliveryRules(
+      null,
+      fallbackDeliveryFee,
+      300000,
+      15,
+    );
 
     try {
       const settings = await this.prisma.store_settings.findFirst();
@@ -43,36 +59,28 @@ export class StoreSettingsQueryService {
           defaultDeliveryFee: fallbackDeliveryFee,
           freeShippingThreshold: 300000,
           acceptingOrders: true,
+          deliveryRules: fallbackRules,
         };
-        this.cachedSettings = { data: result, expiresAt: now + 60_000 };
+        sharedCachedSettings = { data: result, expiresAt: now + 30_000 };
         return result;
       }
 
-      let deliveryFee = fallbackDeliveryFee;
-      let freeShippingThreshold = 300000;
-      if (
-        settings.delivery_rules &&
-        typeof settings.delivery_rules === 'object'
-      ) {
-        const rules = settings.delivery_rules as Record<string, unknown>;
-        if (typeof rules.base_fee === 'number') {
-          deliveryFee = rules.base_fee;
-        } else if (typeof rules.default_fee === 'number') {
-          deliveryFee = rules.default_fee;
-        }
-        if (typeof rules.free_shipping_threshold === 'number') {
-          freeShippingThreshold = rules.free_shipping_threshold;
-        }
-      }
+      const deliveryRules = normalizeDeliveryRules(
+        settings.delivery_rules,
+        fallbackDeliveryFee,
+        300000,
+        15,
+      );
 
       const result = {
         paymentTimeoutMinutes:
           settings.payment_timeout_minutes || fallbackTimeout,
-        defaultDeliveryFee: deliveryFee,
-        freeShippingThreshold,
+        defaultDeliveryFee: deliveryRules.base_fee,
+        freeShippingThreshold: deliveryRules.free_shipping_threshold,
         acceptingOrders: settings.accepting_orders,
+        deliveryRules,
       };
-      this.cachedSettings = { data: result, expiresAt: now + 60_000 };
+      sharedCachedSettings = { data: result, expiresAt: now + 30_000 };
       return result;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
@@ -84,6 +92,7 @@ export class StoreSettingsQueryService {
         defaultDeliveryFee: fallbackDeliveryFee,
         freeShippingThreshold: 300000,
         acceptingOrders: true,
+        deliveryRules: fallbackRules,
       };
     }
   }

@@ -25,7 +25,7 @@ export default function AdminLayout({
         <AdminSidebar />
 
         {/* Main Content Area */}
-        <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <main className="flex-1 flex flex-col min-w-0 pl-64">
           {children}
         </main>
       </div>

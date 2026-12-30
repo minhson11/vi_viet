@@ -13,9 +13,14 @@ import { dishes_availability } from '@prisma/client';
 export class CartService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Lấy hoặc tạo giỏ hàng cho người dùng
+  // Lấy hoặc tạo giỏ hàng cho người dùng (tránh write/upsert thừa khi giỏ đã tồn tại)
   async getOrCreateCart(userId: string) {
     const uId = BigInt(userId);
+    const existing = await this.prisma.carts.findUnique({
+      where: { user_id: uId },
+    });
+    if (existing) return existing;
+
     return this.prisma.carts.upsert({
       where: { user_id: uId },
       update: {},
@@ -152,29 +157,38 @@ export class CartService {
     dto: AddToCartDto,
     returnCart: boolean = true,
   ) {
-    const cart = await this.getOrCreateCart(userId);
     const dishId = BigInt(dto.dish_id);
-    const variantId = BigInt(dto.variant_id);
+    const variantId = dto.variant_id ? BigInt(dto.variant_id) : null;
     const rawOptionIds = (dto.option_value_ids || []).map((id) => BigInt(id));
     const optionIds = Array.from(new Set(rawOptionIds));
     const quantity = dto.quantity ?? 1;
     const note = dto.note?.trim() || null;
 
-    // 1. Kiểm tra món ăn đang mở bán (BR-04)
-    const dish = await this.prisma.dishes.findUnique({
-      where: { id: dishId },
-      include: {
-        categories: { select: { is_active: true } },
-        option_groups: {
-          where: { is_active: true },
-          include: {
-            option_values: {
-              where: { is_active: true },
+    // 1 & 2. Song song: Lấy/tạo giỏ hàng + kiểm tra món ăn, biến thể và tùy chọn trong 1 lần query (giảm RTT tới TiDB)
+    const [cart, dish] = await Promise.all([
+      this.getOrCreateCart(userId),
+      this.prisma.dishes.findUnique({
+        where: { id: dishId },
+        include: {
+          categories: { select: { is_active: true } },
+          dish_variants: variantId
+            ? { where: { id: variantId }, take: 1 }
+            : {
+                where: { is_active: true },
+                orderBy: { price: 'asc' },
+                take: 1,
+              },
+          option_groups: {
+            where: { is_active: true },
+            include: {
+              option_values: {
+                where: { is_active: true },
+              },
             },
           },
         },
-      },
-    });
+      }),
+    ]);
 
     if (
       !dish ||
@@ -187,18 +201,14 @@ export class CartService {
       );
     }
 
-    // 2. Kiểm tra biến thể thuộc về món và đang hoạt động (BR-04)
-    const variant = await this.prisma.dish_variants.findUnique({
-      where: {
-        id_dish_id: { id: variantId, dish_id: dishId },
-      },
-    });
-
+    const variant = dish.dish_variants[0];
     if (!variant || !variant.is_active) {
       throw new BadRequestException(
         'Biến thể món ăn không tồn tại hoặc đã ngưng bán.',
       );
     }
+
+    const resolvedVariantId = variant.id;
 
     // 3. Kiểm tra tính hợp lệ của các tùy chọn (BR-04)
     const activeValuesMap = new Map<string, { id: bigint; group_id: bigint }>();
@@ -258,7 +268,7 @@ export class CartService {
         where: {
           cart_id: cart.id,
           dish_id: dishId,
-          variant_id: variantId,
+          variant_id: resolvedVariantId,
         },
         include: {
           cart_item_options: true,
@@ -300,7 +310,7 @@ export class CartService {
           data: {
             cart_id: cart.id,
             dish_id: dishId,
-            variant_id: variantId,
+            variant_id: resolvedVariantId,
             quantity,
             note,
             ...(optionIds.length > 0

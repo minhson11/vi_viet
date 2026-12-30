@@ -1,7 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { QueryReportDto } from '../dto/query-report.dto.js';
 import { QueryTopDishesDto } from '../dto/query-top-dishes.dto.js';
+
+const MAX_REPORT_DAYS = 365;
+
+interface DailyOrderAggregateRow {
+  date_key: string;
+  status: string;
+  payment_status: string;
+  payment_method: string;
+  order_count: bigint | number;
+  revenue_sum: string | number | null;
+}
 
 @Injectable()
 export class ReportsService {
@@ -9,35 +20,64 @@ export class ReportsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Tính toán báo cáo tổng quan kinh doanh & doanh thu (API-79)
-   */
-  async getSummary(query: QueryReportDto) {
-    const toDate = query.to ? new Date(query.to) : new Date();
-    const fromDate = query.from
-      ? new Date(query.from)
+  private resolveDateRange(from?: string, to?: string) {
+    const toDate = to ? new Date(to) : new Date();
+    const fromDate = from
+      ? new Date(from)
       : new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    // 1. Lấy tất cả đơn hàng phát sinh trong khoảng thời gian
-    const orders = await this.prisma.orders.findMany({
-      where: {
-        created_at: {
-          gte: fromDate,
-          lte: toDate,
-        },
-      },
-      select: {
-        id: true,
-        user_id: true,
-        status: true,
-        payment_status: true,
-        payment_method: true,
-        total_amount: true,
-        created_at: true,
-      },
-    });
+    if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) {
+      throw new BadRequestException('Khoảng thời gian báo cáo không hợp lệ.');
+    }
+    if (fromDate > toDate) {
+      throw new BadRequestException(
+        'Ngày bắt đầu (from) phải nhỏ hơn hoặc bằng ngày kết thúc (to).',
+      );
+    }
+    const diffDays =
+      (toDate.getTime() - fromDate.getTime()) / (24 * 60 * 60 * 1000);
+    if (diffDays > MAX_REPORT_DAYS) {
+      throw new BadRequestException(
+        `Khoảng thời gian báo cáo tối đa là ${MAX_REPORT_DAYS} ngày.`,
+      );
+    }
+    return { fromDate, toDate };
+  }
 
+  /**
+   * Tính toán báo cáo tổng quan kinh doanh & doanh thu (API-79)
+   * Tổng hợp trực tiếp bằng SQL để không kéo toàn bộ bảng orders vào RAM.
+   */
+  async getSummary(query: QueryReportDto) {
+    const { fromDate, toDate } = this.resolveDateRange(query.from, query.to);
+
+    const [rows, newCustomersCount] = await Promise.all([
+      this.prisma.$queryRaw<DailyOrderAggregateRow[]>`
+        SELECT
+          DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m-%d') AS date_key,
+          status,
+          payment_status,
+          payment_method,
+          COUNT(*) AS order_count,
+          SUM(total_amount) AS revenue_sum
+        FROM orders
+        WHERE created_at >= ${fromDate} AND created_at <= ${toDate}
+        GROUP BY date_key, status, payment_status, payment_method
+      `,
+      this.prisma.users.count({
+        where: {
+          role: 'CUSTOMER',
+          created_at: {
+            gte: fromDate,
+            lte: toDate,
+          },
+        },
+      }),
+    ]);
+
+    let totalOrders = 0;
     let totalRevenue = 0;
+    let revenueOrdersCount = 0;
     let completedOrdersCount = 0;
     let cancelledOrdersCount = 0;
     let pendingOrdersCount = 0;
@@ -46,51 +86,54 @@ export class ReportsService {
     let codCount = 0;
     let codRevenue = 0;
 
-    // Map gom nhóm doanh thu theo ngày: YYYY-MM-DD -> { revenue, order_count }
     const dailyMap = new Map<string, { revenue: number; orderCount: number }>();
 
-    for (const order of orders) {
-      const amount = Number(order.total_amount || 0);
-      const isPaidOrCompleted =
-        order.status === 'COMPLETED' || order.payment_status === 'PAID';
+    for (const row of rows) {
+      const count = Number(row.order_count || 0);
+      const amount = Number(row.revenue_sum || 0);
+      totalOrders += count;
 
-      if (order.status === 'COMPLETED') {
-        completedOrdersCount++;
-      } else if (order.status === 'CANCELLED') {
-        cancelledOrdersCount++;
+      const isCancelledOrFailed =
+        row.status === 'CANCELLED' || row.status === 'DELIVERY_FAILED';
+      const isRevenueOrder =
+        !isCancelledOrFailed &&
+        (row.status === 'COMPLETED' || row.payment_status === 'PAID');
+
+      if (row.status === 'COMPLETED') {
+        completedOrdersCount += count;
+      } else if (row.status === 'CANCELLED') {
+        cancelledOrdersCount += count;
       } else {
-        pendingOrdersCount++;
+        pendingOrdersCount += count;
       }
 
-      if (isPaidOrCompleted) {
+      if (isRevenueOrder) {
         totalRevenue += amount;
+        revenueOrdersCount += count;
       }
 
-      if (order.payment_method === 'VNPAY') {
-        vnpayCount++;
-        if (isPaidOrCompleted) vnpayRevenue += amount;
+      if (row.payment_method === 'VNPAY') {
+        vnpayCount += count;
+        if (isRevenueOrder) vnpayRevenue += amount;
       } else {
-        codCount++;
-        if (isPaidOrCompleted) codRevenue += amount;
+        codCount += count;
+        if (isRevenueOrder) codRevenue += amount;
       }
 
-      // Nhóm theo ngày (YYYY-MM-DD theo múi giờ Việt Nam GMT+7)
-      const gmt7Time = new Date(order.created_at.getTime() + 7 * 60 * 60 * 1000);
-      const dateKey = gmt7Time.toISOString().split('T')[0];
+      const dateKey = String(row.date_key);
       const existing = dailyMap.get(dateKey) || { revenue: 0, orderCount: 0 };
-      existing.orderCount++;
-      if (isPaidOrCompleted) {
+      existing.orderCount += count;
+      if (isRevenueOrder) {
         existing.revenue += amount;
       }
       dailyMap.set(dateKey, existing);
     }
 
     const averageOrderValue =
-      completedOrdersCount > 0
-        ? Math.round(totalRevenue / completedOrdersCount)
+      revenueOrdersCount > 0
+        ? Math.round(totalRevenue / revenueOrdersCount)
         : 0;
 
-    // Chuyển Map thành mảng danh sách theo thứ tự ngày tăng dần
     const dailyRevenue = Array.from(dailyMap.entries())
       .map(([date, val]) => ({
         date,
@@ -99,24 +142,13 @@ export class ReportsService {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    // 2. Thống kê khách hàng mới và khách hàng quay lại
-    const newCustomersCount = await this.prisma.users.count({
-      where: {
-        role: 'CUSTOMER',
-        created_at: {
-          gte: fromDate,
-          lte: toDate,
-        },
-      },
-    });
-
     return {
       period: {
         from: fromDate.toISOString(),
         to: toDate.toISOString(),
       },
       orders: {
-        total: orders.length,
+        total: totalOrders,
         completed: completedOrdersCount,
         cancelled: cancelledOrdersCount,
         pending: pendingOrdersCount,
@@ -144,86 +176,68 @@ export class ReportsService {
 
   /**
    * Lấy danh sách món ăn bán chạy nhất trong kỳ (API-80)
+   * Gom nhóm trực tiếp ở DB bằng groupBy thay vì tải toàn bộ order_items vào RAM.
    */
   async getTopDishes(query: QueryTopDishesDto) {
-    const toDate = query.to ? new Date(query.to) : new Date();
-    const fromDate = query.from
-      ? new Date(query.from)
-      : new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const { fromDate, toDate } = this.resolveDateRange(query.from, query.to);
     const limit = query.limit || 10;
 
-    // Lấy các order_items thuộc đơn hàng thành công hoặc đã thanh toán
-    const items = await this.prisma.order_items.findMany({
+    const grouped = await this.prisma.order_items.groupBy({
+      by: ['dish_id'],
       where: {
         orders: {
           created_at: {
             gte: fromDate,
             lte: toDate,
           },
+          status: {
+            notIn: ['CANCELLED', 'DELIVERY_FAILED'],
+          },
           OR: [{ status: 'COMPLETED' }, { payment_status: 'PAID' }],
         },
       },
-      select: {
-        dish_id: true,
-        dish_name: true,
+      _sum: {
         quantity: true,
-        base_price: true,
         line_total: true,
-        dish_variants: {
-          select: {
-            dishes: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                dish_images: {
-                  where: { kind: 'COVER' },
-                  take: 1,
-                  select: { asset_path: true },
-                },
-              },
-            },
-          },
-        },
       },
+      orderBy: [
+        { _sum: { quantity: 'desc' } },
+        { _sum: { line_total: 'desc' } },
+      ],
+      take: limit,
     });
 
-    // Gom nhóm theo dish_id
-    const dishMap = new Map<
-      string,
-      {
-        dishId: string;
-        name: string;
-        slug: string;
-        coverUrl: string | null;
-        totalSold: number;
-        revenue: number;
-      }
-    >();
+    const dishIds = grouped.map((g) => g.dish_id);
+    const dishes =
+      dishIds.length > 0
+        ? await this.prisma.dishes.findMany({
+            where: { id: { in: dishIds } },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              dish_images: {
+                where: { kind: 'COVER' },
+                take: 1,
+                select: { asset_path: true },
+              },
+            },
+          })
+        : [];
+    const dishMap = new Map(dishes.map((d) => [d.id.toString(), d]));
 
-    for (const item of items) {
-      const dishId = item.dish_id.toString();
-      const dishObj = item.dish_variants?.dishes;
-      const existing = dishMap.get(dishId) || {
+    const topDishes = grouped.map((row) => {
+      const dishId = row.dish_id.toString();
+      const dishObj = dishMap.get(dishId);
+      return {
         dishId,
-        name: dishObj?.name || item.dish_name,
+        name: dishObj?.name || `Món #${dishId}`,
         slug: dishObj?.slug || '',
         coverUrl: dishObj?.dish_images[0]?.asset_path || null,
-        totalSold: 0,
-        revenue: 0,
+        totalSold: Number(row._sum.quantity || 0),
+        revenue: Number(row._sum.line_total || 0),
       };
-
-      existing.totalSold += item.quantity;
-      existing.revenue += Number(
-        item.line_total || item.quantity * Number(item.base_price),
-      );
-      dishMap.set(dishId, existing);
-    }
-
-    // Sắp xếp giảm dần theo số lượng / doanh thu và giới hạn limit
-    const topDishes = Array.from(dishMap.values())
-      .sort((a, b) => b.totalSold - a.totalSold || b.revenue - a.revenue)
-      .slice(0, limit);
+    });
 
     return {
       period: {
@@ -232,6 +246,42 @@ export class ReportsService {
       },
       limit,
       items: topDishes,
+    };
+  }
+
+  /**
+   * Tổng hợp nhanh các chỉ số KPI của Admin Dashboard trong 1 request thay vì gọi nhiều API rời rạc
+   */
+  async getDashboardKpis() {
+    const [
+      categoryCount,
+      dishCount,
+      kitchenQueueCount,
+      customerCount,
+      reviewStats,
+    ] = await Promise.all([
+      this.prisma.categories.count(),
+      this.prisma.dishes.count({ where: { deleted_at: null } }),
+      this.prisma.orders.count({
+        where: { status: { in: ['CONFIRMED', 'PREPARING'] } },
+      }),
+      this.prisma.users.count({ where: { role: 'CUSTOMER' } }),
+      this.prisma.reviews.aggregate({
+        where: { visibility: 'VISIBLE' },
+        _avg: { rating: true },
+        _count: { id: true },
+      }),
+    ]);
+
+    return {
+      category_count: categoryCount,
+      dish_count: dishCount,
+      kitchen_queue_count: kitchenQueueCount,
+      customer_count: customerCount,
+      review_count: reviewStats._count.id,
+      average_rating: reviewStats._avg.rating
+        ? Number(reviewStats._avg.rating.toFixed(1))
+        : 5.0,
     };
   }
 }

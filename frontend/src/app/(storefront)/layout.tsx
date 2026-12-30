@@ -1,11 +1,19 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { StorefrontHeader } from "@/components/layout/storefront-header";
 import { StorefrontFooter } from "@/components/layout/storefront-footer";
 import { RequireLoginModal } from "@/components/auth/require-login-modal";
-import { FloatingAiConcierge } from "@/features/ai/components/floating-ai-concierge";
+
+const FloatingAiConcierge = dynamic(
+  () =>
+    import("@/features/ai/components/floating-ai-concierge").then(
+      (mod) => mod.FloatingAiConcierge,
+    ),
+  { ssr: false },
+);
 
 export default function StorefrontLayout({
   children,

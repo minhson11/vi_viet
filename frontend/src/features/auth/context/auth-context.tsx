@@ -32,6 +32,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const clearSessionSilently = useCallback(() => {
+    httpClient.clearTokens();
+    setUser(null);
+    setToken(null);
+    setIsLoading(false);
+    const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+    const isProtectedRoute =
+      pathname.startsWith("/tai-khoan") ||
+      (pathname.startsWith("/admin") && pathname !== "/admin/dang-nhap") ||
+      pathname.startsWith("/staff");
+    if (isProtectedRoute) {
+      window.location.href = `/dang-nhap?redirect=${encodeURIComponent(pathname)}`;
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       const refreshToken = httpClient.getRefreshToken();
@@ -119,11 +134,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setToken(newAccess);
         } else {
           // Refresh thất bại (token bị thu hồi hoặc hết hạn vĩnh viễn)
-          await logout();
+          clearSessionSilently();
           return;
         }
       } catch {
-        await logout();
+        clearSessionSilently();
         return;
       }
     } else if (currentToken) {
@@ -149,12 +164,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: any) {
       // Nếu 401 Unauthorized và refresh token không cứu được
       if (err.statusCode === 401 || err.status === 401) {
-        await logout();
+        clearSessionSilently();
       }
     } finally {
       setIsLoading(false);
     }
-  }, [logout]);
+  }, [clearSessionSilently]);
 
   useEffect(() => {
     refreshUser();

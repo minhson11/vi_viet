@@ -9,6 +9,17 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { Role } from '../enums/role.enum.js';
 
+const AUTH_CACHE_TTL_MS = 30_000;
+const AUTH_CACHE_MAX_ENTRIES = 5_000;
+const userAuthCache = new Map<
+  string,
+  { role: string; status: string; expiresAt: number }
+>();
+
+export function invalidateUserAuthCache(userId: string | bigint): void {
+  userAuthCache.delete(String(userId));
+}
+
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
@@ -29,17 +40,39 @@ export class RolesGuard implements CanActivate {
         'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động.',
       );
     }
-    if (!requiredRoles?.length) return true;
     if (!user?.id) {
+      if (!requiredRoles?.length) return true;
       throw new ForbiddenException(
         'Bạn không có quyền truy cập tài nguyên này.',
       );
     }
 
-    const dbUser = await this.prisma.users.findUnique({
-      where: { id: BigInt(user.id) },
-      select: { role: true, status: true },
-    });
+    const userIdKey = String(user.id);
+    const now = Date.now();
+    let dbUser: { role: string; status: string } | null = null;
+    const cached = userAuthCache.get(userIdKey);
+
+    if (cached && cached.expiresAt > now) {
+      dbUser = { role: cached.role, status: cached.status };
+    } else {
+      const fresh = await this.prisma.users.findUnique({
+        where: { id: BigInt(userIdKey) },
+        select: { role: true, status: true },
+      });
+      if (fresh) {
+        if (!userAuthCache.has(userIdKey) && userAuthCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+          const oldestKey = userAuthCache.keys().next().value;
+          if (oldestKey) userAuthCache.delete(oldestKey);
+        }
+        userAuthCache.set(userIdKey, {
+          role: fresh.role,
+          status: fresh.status,
+          expiresAt: now + AUTH_CACHE_TTL_MS,
+        });
+        dbUser = fresh;
+      }
+    }
+
     if (!dbUser || dbUser.status !== 'ACTIVE') {
       throw new ForbiddenException(
         'Tài khoản của bạn đã bị khóa hoặc không tồn tại.',
@@ -48,7 +81,7 @@ export class RolesGuard implements CanActivate {
 
     request.user.role = dbUser.role;
     request.user.status = dbUser.status;
-    if (!requiredRoles.includes(dbUser.role as Role)) {
+    if (requiredRoles?.length && !requiredRoles.includes(dbUser.role as Role)) {
       throw new ForbiddenException(
         'Bạn không có quyền truy cập tài nguyên này.',
       );

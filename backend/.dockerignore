@@ -1,9 +1,35 @@
+# Dependencies & build artifacts
 node_modules
 dist
 coverage
+*.tsbuildinfo
+*.log
+
+# Environment & secrets (never enter Docker build context)
 .env
 .env.*
 !.env.example
+secrets
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+firebase-service-account*.json
+
+# Tests, scripts & AI agent directories
+test
+scripts
 .tmp-test
 .tmp-test-run
-*.log
+.agents
+.claude
+.cursor
+.devin
+.git
+.gitignore
+docker-compose*.yml
+README.md
+vitest.config*.ts
+.prettierrc
+oxlint.json

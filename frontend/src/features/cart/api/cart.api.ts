@@ -179,7 +179,7 @@ export const cartApi = {
     try {
       const res = await httpClient.post<any>("/cart/items", {
         dish_id: payload.dish_id,
-        variant_id: payload.variant_id || payload.dish_id,
+        ...(payload.variant_id ? { variant_id: payload.variant_id } : {}),
         option_value_ids: payload.option_ids || [],
         quantity: payload.quantity || 1,
         note: payload.note,

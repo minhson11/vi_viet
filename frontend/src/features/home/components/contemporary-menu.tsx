@@ -1,15 +1,23 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ShoppingBag, Check } from "lucide-react";
 import { formatVND } from "@/lib/utils/currency";
 import { catalogApi } from "@/features/catalog/api/catalog.api";
 import { CatalogDish } from "@/features/catalog/types";
+import { flyToCart } from "@/lib/utils/fly-to-cart";
+import { httpClient } from "@/lib/http/client";
 
 interface ContemporaryMenuProps {
   totalAmount: number;
   onOpenDrawer: () => void;
-  onAddToCart: (name: string, price: number, dishId?: string) => void;
+  onAddToCart: (
+    name: string,
+    price: number,
+    dishId?: string,
+    variantId?: string
+  ) => Promise<boolean> | void;
 }
 
 export const ContemporaryMenu: React.FC<ContemporaryMenuProps> = ({
@@ -19,6 +27,8 @@ export const ContemporaryMenu: React.FC<ContemporaryMenuProps> = ({
 }) => {
   const [dishes, setDishes] = useState<CatalogDish[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const imgRefs = useRef<Record<string, HTMLImageElement | null>>({});
 
   useEffect(() => {
     async function loadDishes() {
@@ -33,6 +43,26 @@ export const ContemporaryMenu: React.FC<ContemporaryMenuProps> = ({
     }
     loadDishes();
   }, []);
+
+  const handleQuickAdd = (
+    dish: CatalogDish,
+    buttonEl: HTMLButtonElement
+  ) => {
+    if (httpClient.getToken()) {
+      flyToCart(imgRefs.current[dish.id] || buttonEl, dish.image_url);
+      setJustAddedId(dish.id);
+      setTimeout(() => {
+        setJustAddedId((curr) => (curr === dish.id ? null : curr));
+      }, 1500);
+    }
+
+    onAddToCart(
+      dish.name,
+      dish.base_price,
+      dish.id,
+      dish.default_variant_id || undefined
+    );
+  };
 
   return (
     <section id="menu" className="py-24 bg-[#fff1eb] border-t border-[#e2beba]/40">
@@ -87,6 +117,9 @@ export const ContemporaryMenu: React.FC<ContemporaryMenuProps> = ({
                   <Link href={`/mon/${dish.slug}`}>
                     <div className="aspect-[4/3] rounded-2xl overflow-hidden mb-4 bg-[#fff1eb] relative group">
                       <img
+                        ref={(el) => {
+                          imgRefs.current[dish.id] = el;
+                        }}
                         alt={dish.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         src={dish.image_url || "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&auto=format&fit=crop&q=80"}
@@ -129,10 +162,24 @@ export const ContemporaryMenu: React.FC<ContemporaryMenuProps> = ({
                   </Link>
                   <button
                     type="button"
-                    onClick={() => onAddToCart(dish.name, dish.base_price, dish.id)}
-                    className="cursor-pointer flex-1 py-2.5 rounded-full bg-primary hover:bg-primary-hover text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-95 shadow-xs"
+                    onClick={(e) => handleQuickAdd(dish, e.currentTarget)}
+                    className={`cursor-pointer flex-1 py-2.5 rounded-full text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-95 shadow-xs flex items-center justify-center gap-1.5 ${
+                      justAddedId === dish.id
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-primary hover:bg-primary-hover"
+                    }`}
                   >
-                    Thêm vào giỏ
+                    {justAddedId === dish.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Đã thêm</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="w-3.5 h-3.5 text-turmeric" />
+                        <span>Thêm vào giỏ</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>

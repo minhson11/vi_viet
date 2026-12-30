@@ -296,12 +296,13 @@ export class VnpayService {
         resJson.vnp_ResponseCode || resJson.vnp_TransactionStatus || '99';
       const isSuccess = responseCode === '00';
 
-      // Xử lý cơ chế Sandbox Simulation:
-      // Tài khoản VNPAY Sandbox dùng chung (O7KX0BBT) mặc định bị VNPAY khóa tính năng Refund API (trả về mã 99: Unexpected error).
-      // Khi bật simulation (mặc định true trong môi trường development), hệ thống tự động mô phỏng hoàn tất thành công để kiểm thử đồ án.
+      // Chỉ cho phép Sandbox Simulation ở môi trường non-production khi cấu hình rõ ràng
+      const isProduction =
+        this.configService.get<string>('NODE_ENV') === 'production';
       const enableMock =
-        this.configService.get<string>('VNPAY_SANDBOX_MOCK_REFUND', 'true') ===
-        'true';
+        !isProduction &&
+        this.configService.get<string>('VNPAY_SANDBOX_MOCK_REFUND', 'false') ===
+          'true';
 
       if (!isSuccess && responseCode === '99' && enableMock) {
         this.logger.warn(

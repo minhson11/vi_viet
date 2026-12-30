@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../../../database/prisma.service.js';
+import { invalidateUserAuthCache } from '../../../common/guards/roles.guard.js';
 import { UpdateProfileDto } from '../dto/update-profile.dto.js';
 import { ChangePasswordDto } from '../../auth/dto/change-password.dto.js';
 import { UpdatePreferencesDto } from '../dto/update-preferences.dto.js';
@@ -285,6 +286,8 @@ export class UsersService {
       return u;
     });
 
+    invalidateUserAuthCache(targetUserId);
+
     return {
       message: 'Cập nhật tài khoản thành công',
       user: this.serializeUser(updated),
@@ -299,7 +302,13 @@ export class UsersService {
         dishes: {
           include: {
             categories: { select: { id: true, name: true } },
-            dish_images: true,
+            dish_images: { orderBy: { sort_order: 'asc' } },
+            dish_variants: {
+              where: { is_active: true },
+              select: { price: true },
+              orderBy: { price: 'asc' },
+              take: 1,
+            },
           },
         },
       },
@@ -317,13 +326,21 @@ export class UsersService {
             slug: f.dishes.slug,
             description: f.dishes.description,
             availability: f.dishes.availability,
+            starting_price:
+              f.dishes.dish_variants?.[0]?.price !== undefined
+                ? Number(f.dishes.dish_variants[0].price)
+                : 0,
             category: f.dishes.categories
               ? {
                   id: f.dishes.categories.id.toString(),
                   name: f.dishes.categories.name,
                 }
               : null,
-            primary_image: f.dishes.dish_images?.[0]?.asset_path || null,
+            primary_image:
+              f.dishes.dish_images?.find((img) => img.kind === 'COVER')
+                ?.asset_path ||
+              f.dishes.dish_images?.[0]?.asset_path ||
+              null,
           }
         : null,
     }));

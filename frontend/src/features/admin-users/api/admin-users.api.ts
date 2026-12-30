@@ -55,7 +55,7 @@ export const adminUsersApi = {
     id: string,
     params?: { page?: number; limit?: number; status?: string }
   ): Promise<{
-    items: any[];
+    items: CustomerOrderSummary[];
     pagination: {
       page: number;
       limit: number;
@@ -66,6 +66,20 @@ export const adminUsersApi = {
     return httpClient.get<any>(`/admin/customers/${id}/orders`, { params });
   },
 };
+
+export interface CustomerOrderSummary {
+  id: string;
+  order_code: string;
+  status: string;
+  payment_status: string;
+  payment_method: string;
+  fulfillment_type: string;
+  total_amount: number;
+  delivery_fee: number;
+  items_count: number;
+  created_at: string;
+  completed_at: string | null;
+}
 
 export interface CustomerDetail360 {
   customer: AdminUserItem;

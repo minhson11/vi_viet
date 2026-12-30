@@ -192,19 +192,22 @@ export class RefundsService {
     }
 
     if (dto.type === RefundCommandType.TRIGGER_VNPAY_REFUND) {
-      if (
-        currentStatus !== refunds_status.REQUESTED &&
-        currentStatus !== refunds_status.PROCESSING
-      ) {
+      if (currentStatus !== refunds_status.REQUESTED) {
         throw new BadRequestException(
-          `Không thể thực hiện gọi hoàn tiền VNPAY từ trạng thái: "${currentStatus}".`,
+          `Chỉ có thể gọi hoàn tiền VNPAY từ trạng thái REQUESTED (hiện tại: "${currentStatus}").`,
         );
       }
 
-      await this.prisma.refunds.update({
-        where: { id: rId },
+      // Chuyển trạng thái nguyên tử để chống 2 request gọi hoàn tiền VNPAY cùng lúc
+      const claim = await this.prisma.refunds.updateMany({
+        where: { id: rId, status: refunds_status.REQUESTED },
         data: { status: refunds_status.PROCESSING },
       });
+      if (claim.count !== 1) {
+        throw new ConflictException(
+          'Yêu cầu hoàn tiền đang được xử lý bởi một thao tác khác.',
+        );
+      }
 
       let vnpayRes;
       try {

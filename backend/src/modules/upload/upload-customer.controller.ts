@@ -9,6 +9,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from './cloudinary/cloudinary.service.js';
 import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
+import { assertValidImageBuffer } from '../../common/utils/file-signature.util.js';
 
 @Controller('upload')
 export class UploadCustomerController {
@@ -40,6 +41,7 @@ export class UploadCustomerController {
         'Vui lòng chọn file ảnh để tải lên (field name: "file")',
       );
     }
+    assertValidImageBuffer(file.buffer);
     return this.cloudinaryService.uploadImage(file, 'vi-viet/reviews');
   }
 }

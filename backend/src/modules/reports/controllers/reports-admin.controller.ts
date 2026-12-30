@@ -29,4 +29,12 @@ export class ReportsAdminController {
   async getTopDishes(@Query() query: QueryTopDishesDto) {
     return this.reportsService.getTopDishes(query);
   }
+
+  @Get('dashboard-kpis')
+  @ApiOperation({
+    summary: 'Tổng hợp nhanh chỉ số KPI cho Admin Dashboard',
+  })
+  async getDashboardKpis() {
+    return this.reportsService.getDashboardKpis();
+  }
 }

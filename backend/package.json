@@ -28,6 +28,7 @@
     "db:migrate:status": "prisma migrate status",
     "db:seed:admin": "node scripts/seed-admin.mjs",
     "db:seed:menu": "node scripts/seed-menu.mjs",
+    "db:cleanup:sample-categories": "node scripts/cleanup-sample-categories.mjs",
     "menu:verify": "node scripts/verify-menu.mjs",
     "menu:upload:check": "node scripts/test-dish-upload.mjs",
     "cloudinary:check": "node scripts/check-cloudinary.mjs",

@@ -53,6 +53,7 @@ model ai_conversations {
   ai_messages      ai_messages[]
 
   @@index([user_id, created_at], map: "ix_conversation_user")
+  @@index([guest_token_hash, deleted_at], map: "ix_conversation_guest")
 }
 
 model ai_messages {
@@ -419,6 +420,7 @@ model orders {
   @@index([status, payment_deadline], map: "ix_orders_payment_expiry")
   @@index([status, created_at], map: "ix_orders_status_created")
   @@index([user_id, created_at], map: "ix_orders_user_created")
+  @@index([created_at], map: "ix_orders_created_at")
 }
 
 model payment_events {
@@ -458,6 +460,7 @@ model payments {
 
   @@unique([provider, provider_transaction_id], map: "uq_provider_transaction")
   @@index([order_id, status], map: "ix_payment_order")
+  @@index([created_at], map: "ix_payments_created_at")
 }
 
 model recommendation_items {
@@ -520,6 +523,7 @@ model reviews {
   users             users?             @relation(fields: [replied_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_reviews_2")
 
   @@index([replied_by], map: "fk_reviews_2")
+  @@index([visibility, created_at], map: "ix_reviews_visibility_created")
 }
 
 model store_settings {

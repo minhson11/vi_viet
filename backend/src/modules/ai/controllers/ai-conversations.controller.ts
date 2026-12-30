@@ -12,12 +12,13 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Public } from '../../../common/decorators/public.decorator.js';
+import { RateLimit } from '../../../common/rate-limit/rate-limit.guard.js';
 import { AiConversationsService } from '../services/ai-conversations.service.js';
 import { CreateConversationDto } from '../dto/create-conversation.dto.js';
 import { SendMessageDto } from '../dto/send-message.dto.js';
@@ -51,6 +52,7 @@ export class AiConversationsController {
    * Tạo cuộc trò chuyện mới với AI Bếp Trưởng Vị Việt (API-86)
    */
   @Public()
+  @RateLimit(10, 10 * 60 * 1000)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Khởi tạo cuộc hội thoại AI tư vấn ẩm thực (API-86)' })
@@ -128,6 +130,7 @@ export class AiConversationsController {
    * Gửi tin nhắn tới AI Bếp Trưởng Vị Việt và nhận tư vấn (API-88)
    */
   @Public()
+  @RateLimit(15, 60 * 1000)
   @Post(':id/messages')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Gửi tin nhắn tư vấn khẩu vị & nhận gợi ý món (API-88)' })

@@ -497,18 +497,6 @@ export const adminCatalogApi = {
       } catch (e) {
         console.warn("Failed to sync dish images during updateDish:", e);
       }
-
-      // Cập nhật luôn ảnh đại diện chính của món ăn trong bảng dishes
-      const primary = (data.images as DishImage[]).find((img: DishImage) => img.is_primary) || data.images[0];
-      if (primary && primary.image_url) {
-        try {
-          await httpClient.patch(`/admin/menu/dishes/${id}`, {
-            image_url: primary.image_url,
-          });
-        } catch (e) {
-          console.warn("Failed to update cover image_url on dish:", e);
-        }
-      }
     }
 
     // Gán tags

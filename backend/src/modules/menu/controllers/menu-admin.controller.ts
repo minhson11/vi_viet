@@ -54,6 +54,11 @@ import { UpdateIngredientDto } from '../dto/update-ingredient.dto.js';
 
 import { Roles } from '../../../common/decorators/roles.decorator.js';
 import { Role } from '../../../common/enums/role.enum.js';
+import { RateLimit } from '../../../common/rate-limit/rate-limit.guard.js';
+import {
+  assertValidImageBuffer,
+  assertValidXlsxBuffer,
+} from '../../../common/utils/file-signature.util.js';
 
 const ExcelImportFileInterceptor = FileInterceptor('file', {
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -138,17 +143,21 @@ export class MenuAdminController {
   }
 
   @Post('import/preview')
+  @RateLimit(15, 60 * 1000)
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(ExcelImportFileInterceptor)
   async previewImport(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Vui lòng chọn file Excel.');
+    assertValidXlsxBuffer(file.buffer);
     return this.menuImportService.preview(file.buffer);
   }
 
   @Post('import')
+  @RateLimit(10, 5 * 60 * 1000)
   @UseInterceptors(ExcelImportFileInterceptor)
   async importMenu(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Vui lòng chọn file Excel.');
+    assertValidXlsxBuffer(file.buffer);
     return this.menuImportService.import(file.buffer);
   }
 
@@ -300,6 +309,7 @@ export class MenuAdminController {
   }
 
   @Post('dishes/:dishId/images/upload')
+  @RateLimit(20, 60 * 1000)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
@@ -323,6 +333,10 @@ export class MenuAdminController {
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: UploadDishImageDto,
   ) {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn file ảnh để tải lên.');
+    }
+    assertValidImageBuffer(file.buffer);
     return this.dishImagesService.uploadAndAddImage(dishId, file, dto);
   }
 

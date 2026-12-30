@@ -36,7 +36,7 @@ export default function AboutPage() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/thuc-don"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-red hover:bg-brand-red-hover text-cream text-xs sm:text-sm font-bold uppercase tracking-wider shadow-md shadow-brand-red/20 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-red hover:bg-brand-red-hover text-white text-xs sm:text-sm font-bold uppercase tracking-wider shadow-md shadow-brand-red/20 active:scale-95 transition-all cursor-pointer"
             >
               <Utensils className="w-4 h-4" />
               <span>Khám Phá Thực Đơn</span>

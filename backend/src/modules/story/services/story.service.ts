@@ -7,8 +7,13 @@ import { story_sections_animation_preset } from '@prisma/client';
 @Injectable()
 export class StoryService {
   private readonly logger = new Logger(StoryService.name);
+  private publicCache: { data: any[]; expiresAt: number } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
+
+  private invalidatePublicCache() {
+    this.publicCache = null;
+  }
 
   // Chuyển đổi từ Prisma story_sections sang CategoryStoryShowcase model của Frontend
   private mapToCategoryStoryShowcase(section: any): any {
@@ -110,6 +115,11 @@ export class StoryService {
   // 1. PUBLIC API (CHO TRANG CHỦ STOREFRONT)
   // ==========================================
   async findAllPublic(): Promise<any[]> {
+    const now = Date.now();
+    if (this.publicCache && now < this.publicCache.expiresAt) {
+      return this.publicCache.data;
+    }
+
     const sections = await this.prisma.story_sections.findMany({
       where: {
         is_published: true,
@@ -122,15 +132,24 @@ export class StoryService {
       include: {
         dishes: {
           include: {
-            dish_images: true,
-            dish_variants: true,
+            dish_images: {
+              where: { kind: 'COVER' },
+              take: 1,
+            },
+            dish_variants: {
+              where: { is_active: true },
+              orderBy: { price: 'asc' },
+              take: 1,
+            },
           },
         },
         dish_images: true,
       },
     });
 
-    return sections.map((sec) => this.mapToCategoryStoryShowcase(sec));
+    const mapped = sections.map((sec) => this.mapToCategoryStoryShowcase(sec));
+    this.publicCache = { data: mapped, expiresAt: now + 30_000 };
+    return mapped;
   }
 
   // ==========================================
@@ -225,6 +244,7 @@ export class StoryService {
       },
     });
 
+    this.invalidatePublicCache();
     return this.mapToCategoryStoryShowcase(created);
   }
 
@@ -293,6 +313,7 @@ export class StoryService {
       },
     });
 
+    this.invalidatePublicCache();
     return this.mapToCategoryStoryShowcase(updated);
   }
 
@@ -311,6 +332,7 @@ export class StoryService {
       },
     });
 
+    this.invalidatePublicCache();
     return { id: updated.id.toString(), isActive: updated.is_published };
   }
 
@@ -329,6 +351,7 @@ export class StoryService {
         }),
       ),
     );
+    this.invalidatePublicCache();
     return true;
   }
 
@@ -336,11 +359,13 @@ export class StoryService {
     await this.prisma.story_sections.delete({
       where: { id: BigInt(id) },
     });
+    this.invalidatePublicCache();
     return true;
   }
 
   async resetToDefaults(): Promise<any[]> {
     await this.prisma.story_sections.deleteMany({});
+    this.invalidatePublicCache();
     return [];
   }
 }

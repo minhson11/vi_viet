@@ -324,6 +324,25 @@ describe('Cart & Promotions Module E2E Testing (BR-04, BR-06, BR-09, BR-10, BR-1
     expect(res.body.data.subtotal).toBe(0);
   });
 
+  it('1.10 Thêm món không truyền variant_id -> tự chọn biến thể giá thấp nhất', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        dish_id: testDishId.toString(),
+        quantity: 1,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.item_count).toBe(1);
+    expect(res.body.data.items[0].variant_id).toBe(testVariantId.toString());
+    expect(res.body.data.items[0].base_price).toBe(55000);
+
+    await request(app.getHttpServer())
+      .delete('/api/v1/cart')
+      .set('Authorization', `Bearer ${customerToken}`);
+  });
+
   // ==========================================
   // PHÂN HỆ MÃ ƯU ĐÃI (PROMOTIONS / COUPONS)
   // ==========================================

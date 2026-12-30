@@ -50,8 +50,8 @@ export function middleware(request: NextRequest) {
   // Phiên đăng nhập hợp lệ: Access token còn hạn HOẶC có Refresh Token còn hiệu lực
   const hasValidSession = (Boolean(payload) && !isTokenExpired) || Boolean(refreshTokenCookie);
 
-  // 1. Bảo vệ các trang ADMIN (/admin/*)
-  if (pathname.startsWith("/admin")) {
+  // 1. Bảo vệ các trang ADMIN (/admin/*), trừ trang đăng nhập riêng /admin/dang-nhap
+  if (pathname.startsWith("/admin") && pathname !== "/admin/dang-nhap") {
     if (!hasValidSession) {
       const loginUrl = new URL("/dang-nhap", request.url);
       loginUrl.searchParams.set("redirect", pathname);

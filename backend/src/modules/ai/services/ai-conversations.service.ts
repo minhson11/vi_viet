@@ -112,10 +112,10 @@ export class AiConversationsService {
       whereMsg.id = { lt: BigInt(query.beforeId) };
     }
 
-    const messages = await this.prisma.ai_messages.findMany({
+    const rawMessages = await this.prisma.ai_messages.findMany({
       where: whereMsg,
       take: limit,
-      orderBy: { created_at: 'asc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: {
         recommendation_items: {
           include: {
@@ -138,6 +138,7 @@ export class AiConversationsService {
         },
       },
     });
+    const messages = rawMessages.reverse();
 
     return {
       conversation: {
@@ -279,34 +280,62 @@ export class AiConversationsService {
         },
       });
 
-      // 8. Lưu các đề xuất món vào recommendation_items
+      // 8. Lưu hàng loạt đề xuất món vào recommendation_items (giảm N RTT thành 2 truy vấn)
       const savedRecommendations: RecommendationCard[] = [];
       const uId = conversation.user_id;
+      const validRecRows: Array<{
+        user_id: bigint | null;
+        message_id: bigint;
+        dish_id: bigint;
+        batch_key: string;
+        source: recommendation_items_source;
+        rank_position: number;
+        reason: string;
+      }> = [];
 
       for (let i = 0; i < result.recommendations.length; i++) {
         const item = result.recommendations[i];
         try {
-          const dishId = BigInt(item.dishId);
-          const savedRec = await this.prisma.recommendation_items.create({
-            data: {
-              user_id: uId,
-              message_id: assistantMessageRecord.id,
-              dish_id: dishId,
-              batch_key: batchKey,
-              source: recommendation_items_source.AI_CHAT,
-              rank_position: i + 1,
-              reason: item.reason.substring(0, 500),
-            },
+          validRecRows.push({
+            user_id: uId,
+            message_id: assistantMessageRecord.id,
+            dish_id: BigInt(item.dishId),
+            batch_key: batchKey,
+            source: recommendation_items_source.AI_CHAT,
+            rank_position: i + 1,
+            reason: item.reason.substring(0, 500),
           });
+        } catch {
+          this.logger.warn(`Bỏ qua dishId không hợp lệ: ${item.dishId}`);
+        }
+      }
 
-          savedRecommendations.push({
-            ...item,
-            id: savedRec.id.toString(),
-            rankPosition: i + 1,
+      if (validRecRows.length > 0) {
+        try {
+          await this.prisma.recommendation_items.createMany({
+            data: validRecRows,
+            skipDuplicates: true,
           });
+          const inserted = await this.prisma.recommendation_items.findMany({
+            where: { batch_key: batchKey },
+            select: { id: true, rank_position: true },
+            orderBy: { rank_position: 'asc' },
+          });
+          const idByRank = new Map(
+            inserted.map((row) => [row.rank_position, row.id.toString()]),
+          );
+          for (let i = 0; i < result.recommendations.length; i++) {
+            const item = result.recommendations[i];
+            const rank = i + 1;
+            savedRecommendations.push({
+              ...item,
+              id: idByRank.get(rank) ?? item.id,
+              rankPosition: rank,
+            });
+          }
         } catch (saveErr) {
-          this.logger.warn(`Không thể lưu recommendation_item cho món ${item.dishId}:`, saveErr);
-          savedRecommendations.push(item);
+          this.logger.warn('Không thể lưu batch recommendation_items:', saveErr);
+          savedRecommendations.push(...result.recommendations);
         }
       }
 

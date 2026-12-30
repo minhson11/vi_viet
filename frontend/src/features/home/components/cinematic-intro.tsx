@@ -12,72 +12,60 @@ type CurtainPhase = "closed" | "closing" | "opening" | "idle";
 type CurtainMode = "initial" | "transition";
 
 export const CinematicIntro: React.FC<CinematicIntroProps> = ({
-  durationMs = 1400,
+  durationMs = 900,
   onFinished,
 }) => {
   const pathname = usePathname();
-  const [phase, setPhase] = useState<CurtainPhase>("closed");
+  const isHomePage = pathname === "/";
+  const [phase, setPhase] = useState<CurtainPhase>(() => {
+    if (typeof window === "undefined") return "idle";
+    if (!isHomePage) return "idle";
+    return sessionStorage.getItem("viviet_intro_seen") ? "idle" : "closed";
+  });
   const [mode, setMode] = useState<CurtainMode>("initial");
   const [progress, setProgress] = useState(0);
 
   const startTimeRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
   const safetyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastPathnameRef = useRef<string>(pathname);
-  const isInitialFinishedRef = useRef<boolean>(false);
-  const closeStartTimeRef = useRef<number>(0);
-  const isWaitingForDataRef = useRef<boolean>(false);
+  const isInitialFinishedRef = useRef<boolean>(phase === "idle");
 
   // Mở rèm (Opening)
   const openCurtains = useCallback(() => {
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
 
-    isWaitingForDataRef.current = false;
     setPhase("opening");
 
     if (typeof window !== "undefined") {
+      sessionStorage.setItem("viviet_intro_seen", "1");
       window.dispatchEvent(new CustomEvent("viviet_intro_dismissed"));
     }
 
-    // Sau khi rèm trượt dạt hoàn toàn sang 2 bên (750ms), đưa về trạng thái idle
+    // Sau khi rèm trượt dạt hoàn toàn sang 2 bên (650ms), đưa về trạng thái idle
     setTimeout(() => {
       setPhase("idle");
       onFinished?.();
-    }, 750);
+    }, 650);
   }, [onFinished]);
 
-  // Đóng rèm (Closing) - Phục vụ chuyển trang & Loading
+  // Đóng rèm (Closing) - Chỉ dùng khi có event chủ động từ code
   const closeCurtains = useCallback((customMode: CurtainMode = "transition") => {
-    isWaitingForDataRef.current = true;
-    closeStartTimeRef.current = Date.now();
     setMode(customMode);
     setPhase("closing");
 
-    // Timeout an toàn: Nếu sau 3 giây trang không gửi tín hiệu data ready, tự động mở rèm
     if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
     safetyTimeoutRef.current = setTimeout(() => {
       openCurtains();
-    }, 3000);
+    }, 2500);
   }, [openCurtains]);
 
-  // Nhận tín hiệu khi trang đã nạp xong toàn bộ dữ liệu (Page Data Ready)
-  const handlePageReady = useCallback(() => {
-    if (phase === "closing" || phase === "closed") {
-      const elapsed = Date.now() - closeStartTimeRef.current;
-      // Đảm bảo rèm đã kịp khép kín hoàn toàn (tối thiểu 420ms) trước khi mở ra
-      const minCloseTime = 420;
-      const remainingDelay = Math.max(0, minCloseTime - elapsed);
-
-      setTimeout(() => {
-        openCurtains();
-      }, remainingDelay);
-    }
-  }, [phase, openCurtains]);
-
-  // 1. Quản lý Intro Lần Đầu (Initial Load)
+  // 1. Quản lý Intro Lần Đầu: chỉ chạy 1 lần mỗi phiên trên trang chủ "/"
   useEffect(() => {
-    if (isInitialFinishedRef.current) return;
+    if (!isHomePage || isInitialFinishedRef.current) {
+      if (phase !== "idle") setPhase("idle");
+      return;
+    }
 
     const updateProgress = (timestamp: number) => {
       if (!startTimeRef.current) startTimeRef.current = timestamp;
@@ -99,76 +87,31 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [durationMs, openCurtains]);
+  }, [durationMs, isHomePage, openCurtains, phase]);
 
-  // 2. Theo dõi chuyển trang (Pathname Change)
+  // 2. Chỉ lắng nghe custom events chủ động (không chặn click thẻ <a> toàn cục gây trễ điều hướng)
   useEffect(() => {
-    if (lastPathnameRef.current !== pathname) {
-      lastPathnameRef.current = pathname;
-
-      // Timeout dự phòng cho các trang tĩnh không gọi API (sau 1.2s tự mở rèm)
-      const fallbackTimer = setTimeout(() => {
-        if (isWaitingForDataRef.current && (phase === "closing" || phase === "closed")) {
-          openCurtains();
-        }
-      }, 1200);
-
-      return () => clearTimeout(fallbackTimer);
-    }
-  }, [pathname, phase, openCurtains]);
-
-  // 3. Bắt sự kiện click link nội bộ toàn cục & Custom Events
-  useEffect(() => {
-    const handleLinkClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement).closest("a");
-      if (!target) return;
-
-      const href = target.getAttribute("href");
-      if (!href) return;
-
-      // Bỏ qua external link, anchor hash (#), new tab, mailto, tel, v.v.
-      if (
-        href.startsWith("#") ||
-        href.startsWith("http://") ||
-        href.startsWith("https://") ||
-        href.startsWith("mailto:") ||
-        href.startsWith("tel:") ||
-        target.getAttribute("target") === "_blank" ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.shiftKey
-      ) {
-        return;
-      }
-
-      const currentPath = window.location.pathname;
-      if (href === currentPath || href === window.location.pathname + window.location.search) {
-        return;
-      }
-
-      closeCurtains("transition");
-    };
-
     const handleExternalClose = () => closeCurtains("transition");
     const handleExternalOpen = () => openCurtains();
 
-    document.addEventListener("click", handleLinkClick, { capture: true });
     window.addEventListener("viviet_curtain_close", handleExternalClose);
     window.addEventListener("viviet_curtain_open", handleExternalOpen);
     window.addEventListener("viviet_loading_start", handleExternalClose);
     window.addEventListener("viviet_loading_end", handleExternalOpen);
-    window.addEventListener("viviet_page_ready", handlePageReady);
 
     return () => {
-      document.removeEventListener("click", handleLinkClick, { capture: true });
       window.removeEventListener("viviet_curtain_close", handleExternalClose);
       window.removeEventListener("viviet_curtain_open", handleExternalOpen);
       window.removeEventListener("viviet_loading_start", handleExternalClose);
       window.removeEventListener("viviet_loading_end", handleExternalOpen);
-      window.removeEventListener("viviet_page_ready", handlePageReady);
       if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
     };
-  }, [closeCurtains, openCurtains, handlePageReady]);
+  }, [closeCurtains, openCurtains]);
+
+  // Không render DOM rèm khi đang ở trạng thái idle để giảm tải DOM toàn ứng dụng
+  if (phase === "idle") {
+    return null;
+  }
 
   // Lời nhắn loading chuyển động theo % tiến trình
   let loadingText = "Đang nhóm bếp than hồng...";
@@ -183,7 +126,7 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
   const circumference = 2 * Math.PI * circleRadius;
   const strokeOffset = circumference - (progress / 100) * circumference;
 
-  const isDismissed = phase === "opening" || phase === "idle";
+  const isDismissed = phase === "opening";
   const phaseClass = `curtain-${phase} ${isDismissed ? "dismissed" : ""}`;
 
   return (

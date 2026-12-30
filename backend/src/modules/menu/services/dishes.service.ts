@@ -123,6 +123,7 @@ export class DishesService {
         description: dish.description,
         spicy_level: dish.spicy_level,
         starting_price: startingPrice,
+        default_variant_id: dish.dish_variants[0]?.id?.toString() ?? null,
         availability: dish.availability,
         cover_image: coverImage,
         category: dish.categories,

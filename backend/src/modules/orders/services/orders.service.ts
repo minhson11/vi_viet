@@ -15,6 +15,7 @@ import { QueryOrdersDto } from '../dto/query-orders.dto.js';
 import { OrderMapper } from '../application/mappers/order.mapper.js';
 import { calculateCouponDiscount } from '../../promotions/domain/coupon-discount.policy.js';
 import { StoreSettingsQueryService } from '../infrastructure/persistence/store-settings-query.service.js';
+import { calculateDeliveryQuote } from '../../store/domain/delivery-pricing.policy.js';
 import { OrderExpirationService } from './order-expiration.service.js';
 import { EventsService } from '../../events/events.service.js';
 import {
@@ -211,13 +212,23 @@ export class OrdersService {
       );
     }
 
-    // [BR-05] Phí giao hàng tiêu chuẩn từ Store Settings hoặc miễn phí khi đạt ngưỡng
+    // [BR-05] Phí giao hàng theo khoảng cách tới cơ sở gần nhất (hoặc phí mặc định nếu chưa có tọa độ)
     let baseDeliveryFee = 0;
     if (dto.fulfillment_type === orders_fulfillment_type.DELIVERY) {
-      const isFreeShip =
-        settings.freeShippingThreshold > 0 &&
-        subtotal >= settings.freeShippingThreshold;
-      baseDeliveryFee = isFreeShip ? 0 : settings.defaultDeliveryFee;
+      const quote = calculateDeliveryQuote({
+        rules: settings.deliveryRules,
+        subtotal,
+        latitude: dto.delivery_latitude,
+        longitude: dto.delivery_longitude,
+      });
+
+      if (quote.isOutOfRange) {
+        throw new BadRequestException(
+          `Địa chỉ giao hàng cách cơ sở gần nhất (${quote.nearestBranch?.name || 'cửa hàng'}) ${quote.distanceKm} km, vượt quá bán kính giao hàng tối đa ${settings.deliveryRules.max_distance_km} km.`,
+        );
+      }
+
+      baseDeliveryFee = quote.deliveryFee;
     }
 
     // [BR-10, BR-11, BR-12, BR-13] Áp dụng mã ưu đãi nếu có
@@ -485,9 +496,6 @@ export class OrdersService {
 
   // 2. Lấy danh sách đơn hàng của khách hàng
   async getMyOrders(userId: string, query: QueryOrdersDto) {
-    // Quét và tự động hủy các đơn hết hạn thanh toán
-    await this.orderExpiration.expireDueOrders().catch(() => 0);
-
     const uId = BigInt(userId);
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -506,7 +514,24 @@ export class OrdersService {
         orderBy: { created_at: 'desc' },
         include: {
           order_items: {
-            include: { order_item_options: true, reviews: true },
+            include: {
+              order_item_options: true,
+              reviews: true,
+              dish_variants: {
+                select: {
+                  dishes: {
+                    select: {
+                      slug: true,
+                      dish_images: {
+                        where: { kind: 'COVER' },
+                        select: { asset_path: true },
+                        take: 1,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
           order_events: {
             orderBy: { created_at: 'asc' },
@@ -543,7 +568,24 @@ export class OrdersService {
         : { order_code: orderId },
       include: {
         order_items: {
-          include: { order_item_options: true, reviews: true },
+          include: {
+            order_item_options: true,
+            reviews: true,
+            dish_variants: {
+              select: {
+                dishes: {
+                  select: {
+                    slug: true,
+                    dish_images: {
+                      where: { kind: 'COVER' },
+                      select: { asset_path: true },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
         order_events: {
           orderBy: { created_at: 'asc' },
@@ -566,7 +608,24 @@ export class OrdersService {
         where: { id: order.id },
         include: {
           order_items: {
-            include: { order_item_options: true, reviews: true },
+            include: {
+              order_item_options: true,
+              reviews: true,
+              dish_variants: {
+                select: {
+                  dishes: {
+                    select: {
+                      slug: true,
+                      dish_images: {
+                        where: { kind: 'COVER' },
+                        select: { asset_path: true },
+                        take: 1,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
           order_events: {
             orderBy: { created_at: 'asc' },
@@ -762,9 +821,6 @@ export class OrdersService {
   // ==========================================
 
   async findAllAdmin(query: QueryOrdersDto) {
-    // Quét và tự động hủy các đơn hết hạn thanh toán
-    await this.orderExpiration.expireDueOrders().catch(() => 0);
-
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const skip = (page - 1) * limit;
@@ -789,7 +845,24 @@ export class OrdersService {
         orderBy: { created_at: 'desc' },
         include: {
           order_items: {
-            include: { order_item_options: true, reviews: true },
+            include: {
+              order_item_options: true,
+              reviews: true,
+              dish_variants: {
+                select: {
+                  dishes: {
+                    select: {
+                      slug: true,
+                      dish_images: {
+                        where: { kind: 'COVER' },
+                        select: { asset_path: true },
+                        take: 1,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
           order_events: {
             orderBy: { created_at: 'asc' },

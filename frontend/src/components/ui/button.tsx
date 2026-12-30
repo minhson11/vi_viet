@@ -14,7 +14,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none rounded-md";
 
     const variantStyles = {
-      primary: "bg-brand-red text-cream hover:bg-brand-red-hover active:scale-[0.98]",
+      primary: "bg-brand-red text-white hover:bg-brand-red-hover active:scale-[0.98]",
       secondary: "bg-cream text-ink hover:bg-cream-light border border-border",
       outline: "border border-border bg-transparent text-ink hover:bg-surface-hover",
       ghost: "bg-transparent text-ink hover:bg-surface-hover",

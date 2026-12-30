@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service.js';
 
@@ -96,5 +96,47 @@ describe('AuthService social login', () => {
     await expect(
       service.loginWithFirebase({ idToken: 'x'.repeat(100) }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('blocks unverified Facebook email from taking over an existing password account', async () => {
+    const existingPasswordUser = {
+      ...customer,
+      firebase_uid: null,
+    };
+    const transactionUsers = {
+      findUnique: vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(existingPasswordUser),
+      update: vi.fn(),
+      create: vi.fn(),
+    };
+    const prisma = {
+      $transaction: vi.fn(async (cb) => cb({ users: transactionUsers })),
+      auth_sessions: { create: vi.fn(), deleteMany: vi.fn() },
+    };
+    const jwt = { signAsync: vi.fn() };
+    const config = { get: vi.fn() };
+    const firebase = {
+      verifyIdToken: vi.fn().mockResolvedValue({
+        uid: 'fb-attacker-uid',
+        email: 'an@example.com',
+        emailVerified: false,
+        displayName: 'Attacker',
+        provider: 'facebook.com',
+      }),
+    };
+
+    const service = new AuthService(
+      prisma as never,
+      jwt as never,
+      config as never,
+      firebase as never,
+    );
+
+    await expect(
+      service.loginWithFirebase({ idToken: 'x'.repeat(100) }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transactionUsers.update).not.toHaveBeenCalled();
   });
 });

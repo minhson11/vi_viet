@@ -15,6 +15,7 @@ export interface CatalogDish {
   slug: string;
   description?: string | null;
   base_price: number;
+  default_variant_id?: string | null;
   image_url?: string | null;
   is_active: boolean;
   is_featured: boolean;

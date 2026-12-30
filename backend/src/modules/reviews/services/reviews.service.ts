@@ -121,6 +121,17 @@ export class ReviewsService {
     const cleanContent = rawContent.length > 0 ? rawContent : null;
     const cleanImages = Array.isArray(dto.images) ? dto.images : [];
 
+    const existingReview = await this.prisma.reviews.findUnique({
+      where: { order_item_id: oiId },
+      select: { id: true, visibility: true },
+    });
+
+    if (existingReview?.visibility === reviews_visibility.HIDDEN) {
+      throw new ForbiddenException(
+        'Đánh giá này đã bị quản trị viên ẩn và không thể tự chỉnh sửa để hiển thị lại.',
+      );
+    }
+
     // Upsert đánh giá theo order_item_id (chống tạo 2 đánh giá trên cùng dòng món)
     const review = await this.prisma.reviews.upsert({
       where: { order_item_id: oiId },
@@ -128,7 +139,6 @@ export class ReviewsService {
         rating: dto.rating,
         content: cleanContent,
         images: cleanImages,
-        visibility: reviews_visibility.VISIBLE,
       },
       create: {
         order_item_id: oiId,

@@ -15,9 +15,9 @@ export class AddToCartDto {
   @IsString({ message: 'dish_id phải là chuỗi' })
   dish_id: string;
 
-  @IsNotEmpty({ message: 'variant_id không được để trống' })
+  @IsOptional()
   @IsString({ message: 'variant_id phải là chuỗi' })
-  variant_id: string;
+  variant_id?: string;
 
   @IsOptional()
   @IsArray({ message: 'option_value_ids phải là mảng chuỗi' })

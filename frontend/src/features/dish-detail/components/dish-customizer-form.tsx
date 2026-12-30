@@ -3,14 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Sparkles,
   Star,
-  Flame,
   Check,
   ShoppingBag,
   Minus,
   Plus,
   CheckCircle2,
+  Flame,
   Utensils,
   Leaf,
 } from "lucide-react";
@@ -54,48 +53,42 @@ export function DishCustomizerForm({
   onAddToCart,
 }: DishCustomizerFormProps) {
   return (
-    <div className="lg:col-span-5 space-y-6">
-      {/* Header Món Ăn */}
-      <div className="border-b border-border/70 pb-5 space-y-2.5">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-warm text-primary border border-primary/25 text-[11px] font-bold uppercase tracking-wider">
-            <Sparkles className="w-3 h-3 text-gold" />
-            {dish.category?.name || "Mỹ Vị Di Sản"}
-          </span>
-
+    <div className="lg:col-span-6 lg:sticky lg:top-24 bg-white border border-border/80 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+      {/* Tiêu đề & giá */}
+      <div className="space-y-2 border-b border-border/60 pb-4">
+        <div className="flex items-center gap-2 flex-wrap text-xs">
+          {dish.category?.name && (
+            <span className="font-semibold text-brand-red">{dish.category.name}</span>
+          )}
           {reviewsCount > 0 && (
             <button
               type="button"
               onClick={() => {
-                const el = document.getElementById("dish-tabs-section");
-                el?.scrollIntoView({ behavior: "smooth" });
+                document
+                  .getElementById("dish-tabs-section")
+                  ?.scrollIntoView({ behavior: "smooth" });
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100/80 transition-colors border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer"
-              title="Bấm để xem các nhận xét của thực khách"
+              className="inline-flex items-center gap-1 text-ink-muted hover:text-ink cursor-pointer"
             >
-              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-              <span>5.0</span>
-              <span className="text-amber-700 font-normal">({reviewsCount} đánh giá)</span>
+              <span>·</span>
+              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+              <span className="font-semibold text-ink">5.0</span>
+              <span>({reviewsCount} đánh giá)</span>
             </button>
           )}
         </div>
 
-        {/* Tên Món Typography Playfair Uy Nghi */}
-        <h1 className="font-headline text-3xl sm:text-4xl lg:text-[40px] font-black text-primary leading-[1.15] tracking-tight">
+        <h1 className="font-headline text-2xl sm:text-3xl font-bold text-ink leading-tight">
           {dish.name}
         </h1>
 
-        {/* Giá Bán Lớn Nổi Bật */}
-        <div className="flex items-baseline gap-3 pt-1">
-          <span className="font-headline text-3xl sm:text-4xl font-black text-primary font-mono tracking-tight">
-            {formatVND(unitPrice)}
-          </span>
-          <span className="text-xs text-ink-muted">/ phần thưởng thức</span>
+        <div className="text-2xl font-bold font-mono text-brand-red pt-0.5">
+          {formatVND(unitPrice)}
         </div>
 
-        {/* Huy hiệu đặc trưng mỹ vị */}
+        {/* Nhãn món ăn */}
         {dish.tags && dish.tags.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap pt-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap pt-1">
             {dish.tags.map((tItem, tIdx) => {
               const tag = tItem.tag;
               const code = (tag.slug || tag.name || "").toLowerCase();
@@ -104,9 +97,9 @@ export function DishCustomizerForm({
                 return (
                   <span
                     key={tag.id || tIdx}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-900 border border-amber-300/70 shadow-2xs tracking-wide"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
                   >
-                    <Flame className="w-3.5 h-3.5 text-amber-600 fill-amber-500/30" />
+                    <Flame className="w-3 h-3 text-amber-600" />
                     <span>{tag.name}</span>
                   </span>
                 );
@@ -116,21 +109,21 @@ export function DishCustomizerForm({
                 return (
                   <span
                     key={tag.id || tIdx}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20 shadow-2xs tracking-wide"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-red-light text-brand-red border border-brand-red/20"
                   >
-                    <Utensils className="w-3.5 h-3.5 text-primary" />
+                    <Utensils className="w-3 h-3" />
                     <span>{tag.name}</span>
                   </span>
                 );
               }
 
-              if (code.includes("thanh-dam") || code.includes("chay") || code.includes("healthy")) {
+              if (code.includes("thanh-dam") || code.includes("it-cay") || code.includes("chay") || code.includes("healthy")) {
                 return (
                   <span
                     key={tag.id || tIdx}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-800 border border-emerald-300/70 shadow-2xs tracking-wide"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
                   >
-                    <Leaf className="w-3.5 h-3.5 text-emerald-600" />
+                    <Leaf className="w-3 h-3 text-emerald-600" />
                     <span>{tag.name}</span>
                   </span>
                 );
@@ -139,7 +132,7 @@ export function DishCustomizerForm({
               return (
                 <span
                   key={tag.id || tIdx}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-surface-hover text-ink border border-border/80 shadow-2xs"
+                  className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#faf7f5] text-ink-muted border border-border/80"
                 >
                   #{tag.name}
                 </span>
@@ -148,25 +141,22 @@ export function DishCustomizerForm({
           </div>
         )}
 
-        {/* Đoạn trích giới thiệu hương vị */}
         {dish.description && (
-          <p className="text-xs sm:text-sm text-ink-muted leading-relaxed pt-1 line-clamp-3">
+          <p className="text-xs sm:text-sm text-ink-muted leading-relaxed pt-1">
             {dish.description}
           </p>
         )}
       </div>
 
-      {/* BỘ CHỌN BIẾN THỂ / PHẦN ĂN (VARIANTS) */}
+      {/* Chọn khẩu phần / biến thể */}
       {dish.variants && dish.variants.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink block">
-              Chọn khẩu phần / Biến thể:
-            </label>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-ink">Chọn khẩu phần</span>
             <span className="text-[11px] text-ink-muted">Bắt buộc</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {dish.variants.map((v) => {
               const isSelected = selectedVariant?.id === v.id;
               const adj = Number(v.price_adjustment || 0);
@@ -176,22 +166,22 @@ export function DishCustomizerForm({
                   key={v.id}
                   type="button"
                   onClick={() => onSelectVariant(v)}
-                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                  className={`px-3.5 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                     isSelected
-                      ? "border-primary bg-primary/5 text-primary ring-2 ring-primary/25 font-bold shadow-xs"
-                      : "border-border bg-surface hover:bg-surface-hover text-ink"
+                      ? "border-brand-red bg-brand-red-light/60 text-brand-red"
+                      : "border-border bg-white hover:bg-[#faf7f5] text-ink"
                   }`}
                 >
-                  <div className="truncate">
-                    <span className="text-xs font-bold block truncate">{v.name}</span>
-                    <span className="text-[11px] text-ink-muted">
-                      {adj > 0 ? `+${formatVND(adj)}` : "Giá tiêu chuẩn"}
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold block truncate">{v.name}</span>
+                    <span className="text-[11px] text-ink-muted font-mono">
+                      {adj > 0 ? `+${formatVND(adj)}` : "Tiêu chuẩn"}
                     </span>
                   </div>
                   <div
                     className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                       isSelected
-                        ? "border-primary bg-primary text-white"
+                        ? "border-brand-red bg-brand-red text-white"
                         : "border-border bg-white"
                     }`}
                   >
@@ -204,37 +194,32 @@ export function DishCustomizerForm({
         </div>
       )}
 
-      {/* BỘ CHỌN NHÓM TÙY CHỌN / TOPPING (OPTION GROUPS) */}
+      {/* Tùy chọn thêm / Topping */}
       {dish.option_groups && dish.option_groups.length > 0 && (
-        <div className="space-y-4 pt-1">
+        <div className="space-y-4 pt-1 border-t border-border/60">
           {dish.option_groups.map((group, gIdx) => {
             const gId = group.id || `group-${gIdx}`;
             const selectedForGroup = group.id ? selectedOptions[group.id] || [] : [];
 
             return (
-              <div
-                key={gId}
-                className="p-4 rounded-2xl bg-surface border border-border/80 shadow-2xs space-y-3"
-              >
-                <div className="flex items-center justify-between border-b border-border/50 pb-2">
+              <div key={gId} className="space-y-2 pt-2 first:pt-3">
+                <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-ink">
-                      {group.name}
-                    </h4>
-                    <span className="text-[10px] text-ink-muted">
+                    <h4 className="text-xs font-bold text-ink">{group.name}</h4>
+                    <span className="text-[11px] text-ink-muted">
                       {group.max_choices === 1
-                        ? "Chọn tối đa 1 lựa chọn"
-                        : `Chọn tối đa ${group.max_choices || "không giới hạn"} lựa chọn`}
+                        ? "Chọn tối đa 1"
+                        : `Chọn tối đa ${group.max_choices || "nhiều"}`}
                     </span>
                   </div>
                   {group.is_required && (
-                    <span className="text-[10px] uppercase font-bold text-primary bg-surface-warm px-2 py-0.5 rounded-full border border-primary/20">
+                    <span className="text-[10px] font-semibold text-brand-red bg-brand-red-light px-2 py-0.5 rounded">
                       Bắt buộc
                     </span>
                   )}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {group.items?.map((item, itemIdx) => {
                     const itemId = item.id || `item-${itemIdx}`;
                     const isChecked = item.id ? selectedForGroup.includes(item.id) : false;
@@ -243,10 +228,10 @@ export function DishCustomizerForm({
                     return (
                       <label
                         key={itemId}
-                        className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                        className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs cursor-pointer transition-colors ${
                           isChecked
-                            ? "border-primary/50 bg-primary/5 text-primary font-semibold"
-                            : "border-border/60 hover:bg-surface-hover text-ink"
+                            ? "border-brand-red/60 bg-brand-red-light/40 text-ink font-medium"
+                            : "border-border/70 hover:bg-[#faf7f5] text-ink"
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
@@ -255,12 +240,12 @@ export function DishCustomizerForm({
                             name={`group-${gId}`}
                             checked={isChecked}
                             onChange={() => item.id && onToggleOption(group, item.id)}
-                            className="w-4 h-4 text-primary accent-primary focus:ring-primary cursor-pointer"
+                            className="w-4 h-4 accent-brand-red cursor-pointer"
                           />
                           <span>{item.name}</span>
                         </div>
                         {extra > 0 && (
-                          <span className="text-primary font-mono font-semibold text-[11px]">
+                          <span className="text-ink-muted font-mono text-[11px]">
                             +{formatVND(extra)}
                           </span>
                         )}
@@ -274,79 +259,68 @@ export function DishCustomizerForm({
         </div>
       )}
 
-      {/* Ghi Chú Riêng Cho Bếp Mẹ */}
-      <div className="space-y-2 pt-1">
-        <label className="text-xs font-bold uppercase tracking-wider text-ink block">
-          Dặn dò riêng cho Bếp Mẹ:
+      {/* Ghi chú */}
+      <div className="space-y-1.5 pt-2 border-t border-border/60">
+        <label className="text-xs font-bold text-ink block">
+          Ghi chú cho quán (không bắt buộc)
         </label>
         <input
           type="text"
-          placeholder="VD: Không hành lá, nhiều ớt tươi, nước dùng trong, không bột ngọt..."
+          placeholder="Ít cay, không hành, để riêng nước dùng..."
           value={specialNotes}
           onChange={(e) => onChangeSpecialNotes(e.target.value)}
-          className="w-full h-11 px-4 text-xs bg-surface border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs text-ink placeholder:text-ink-light"
+          className="w-full h-10 px-3.5 text-xs bg-[#faf7f5] border border-border rounded-lg focus:outline-none focus:border-brand-red text-ink placeholder:text-ink-light"
         />
       </div>
 
-      {/* BẢNG TẠM TÍNH & CỤM NÚT ĐẶT MÓN */}
-      <div className="p-5 bg-gradient-to-br from-surface to-surface-warm/60 rounded-3xl border border-border shadow-md space-y-4">
-        <div className="flex items-center justify-between">
-          {/* Bộ Tăng Giảm Số Lượng */}
-          <div className="flex items-center border border-border rounded-2xl bg-white p-1 shadow-2xs">
+      {/* Số lượng & Nút thêm vào giỏ */}
+      <div className="pt-3 border-t border-border/60 space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center border border-border rounded-xl bg-[#faf7f5] p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => onChangeQuantity((q) => Math.max(1, q - 1))}
-              className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-surface-hover text-ink active:scale-95 transition-all cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white text-ink transition-colors cursor-pointer"
               aria-label="Giảm số lượng"
             >
               <Minus className="w-4 h-4" />
             </button>
-            <span className="w-12 text-center text-sm font-bold font-mono text-ink">
+            <span className="w-10 text-center text-sm font-bold font-mono text-ink">
               {quantity}
             </span>
             <button
               type="button"
               onClick={() => onChangeQuantity((q) => q + 1)}
-              className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-surface-hover text-ink active:scale-95 transition-all cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white text-ink transition-colors cursor-pointer"
               aria-label="Tăng số lượng"
             >
               <Plus className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Tổng Tiền */}
-          <div className="text-right">
-            <span className="text-[11px] text-ink-muted block">Tổng thanh toán:</span>
-            <div className="font-headline text-2xl sm:text-3xl font-black text-primary font-mono tracking-tight">
-              {formatVND(totalPrice)}
-            </div>
-          </div>
+          <Button
+            variant="primary"
+            size="lg"
+            className="flex-1 h-11 rounded-xl text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+            onClick={onAddToCart}
+            disabled={isAdding}
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>
+              {isAdding ? "Đang thêm..." : `Thêm vào giỏ · ${formatVND(totalPrice)}`}
+            </span>
+          </Button>
         </div>
 
-        {/* Nút Thêm Vào Giỏ Hàng Lớn */}
-        <Button
-          variant="primary"
-          size="lg"
-          className="w-full h-13 rounded-2xl text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg hover:shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-2.5 border border-gold/40 cursor-pointer"
-          onClick={onAddToCart}
-          disabled={isAdding}
-        >
-          <ShoppingBag className="w-5 h-5 text-turmeric" />
-          <span>
-            {isAdding ? "Đang thêm vào giỏ..." : `Thêm Vào Giỏ Hàng • ${formatVND(totalPrice)}`}
-          </span>
-        </Button>
-
-        {/* Thông báo thêm thành công */}
         {addedSuccess && (
-          <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs rounded-2xl flex items-center justify-between shadow-xs animate-in fade-in duration-200">
-            <span className="flex items-center gap-2 font-semibold">
+          <div className="px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center justify-between">
+            <span className="flex items-center gap-1.5 font-medium">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              Đã thêm món vào giỏ hàng thành công!
+              Đã thêm vào giỏ hàng
             </span>
             <Link
               href="/gio-hang"
-              className="font-bold underline text-emerald-900 hover:text-emerald-700 ml-2 shrink-0"
+              className="font-semibold underline text-emerald-900 hover:text-emerald-700 ml-2 shrink-0"
             >
               Xem giỏ hàng →
             </Link>

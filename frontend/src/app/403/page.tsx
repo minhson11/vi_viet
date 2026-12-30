@@ -46,7 +46,7 @@ function ForbiddenContent() {
       <div className="flex flex-col gap-2.5 pt-2">
         <button
           onClick={handleLogoutAndRelogin}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold bg-brand-red text-cream rounded-xl hover:bg-brand-red-hover transition-colors shadow-xs"
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold bg-brand-red text-white rounded-xl hover:bg-brand-red-hover transition-colors shadow-xs"
         >
           <LogIn className="w-4 h-4" />
           <span>Đăng nhập tài khoản khác</span>

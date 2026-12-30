@@ -15,10 +15,12 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const express = app.getHttpAdapter().getInstance();
-  const trustProxy = config.get<string>('TRUST_PROXY', 'true');
-  if (trustProxy === 'true' || trustProxy === '1') {
-    express.set('trust proxy', true);
-  } else if (trustProxy && trustProxy !== 'false' && trustProxy !== '0') {
+  const trustProxy = config.get<string>('TRUST_PROXY', '1').trim();
+  if (/^\d+$/.test(trustProxy)) {
+    express.set('trust proxy', Number(trustProxy));
+  } else if (trustProxy === 'true') {
+    express.set('trust proxy', 1);
+  } else if (trustProxy && trustProxy !== 'false') {
     express.set('trust proxy', trustProxy);
   }
 
@@ -36,13 +38,22 @@ async function bootstrap() {
     response.setHeader('x-frame-options', 'DENY');
     response.setHeader('referrer-policy', 'no-referrer');
     response.setHeader('cross-origin-opener-policy', 'same-origin-allow-popups');
+    if (config.get<string>('NODE_ENV') === 'production') {
+      response.setHeader(
+        'strict-transport-security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
+    if (request.path.includes('/auth/')) {
+      response.setHeader('cache-control', 'no-store');
+    }
 
     const start = Date.now();
     response.on('finish', () => {
       const duration = Date.now() - start;
-      const url = request.originalUrl || request.url;
+      const pathOnly = request.path || request.url.split('?')[0];
       logger.log(
-        `[${requestId}] ${request.method} ${url} ${response.statusCode} - ${duration}ms`,
+        `[${requestId}] ${request.method} ${pathOnly} ${response.statusCode} - ${duration}ms`,
       );
     });
     next();
@@ -54,24 +65,25 @@ async function bootstrap() {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  const isProduction = config.get<string>('NODE_ENV') === 'production';
   app.enableCors({
     origin: (
       requestOrigin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
       if (!requestOrigin) return callback(null, true);
-      try {
-        const url = new URL(requestOrigin);
-        const isVercel =
-          url.hostname.endsWith('.vercel.app') || url.hostname === 'vercel.app';
-        const isLocalhost =
-          url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-        const isConfigured = corsOrigins.includes(requestOrigin);
-        if (isConfigured || isVercel || isLocalhost) {
-          return callback(null, true);
+      if (corsOrigins.includes(requestOrigin)) {
+        return callback(null, true);
+      }
+      if (!isProduction) {
+        try {
+          const url = new URL(requestOrigin);
+          if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+            return callback(null, true);
+          }
+        } catch {
+          // invalid URL
         }
-      } catch {
-        // invalid URL
       }
       return callback(null, false);
     },
@@ -80,37 +92,49 @@ async function bootstrap() {
   configureApp(app, config);
 
   const globalPrefix = config.get<string>('API_PREFIX', 'api/v1');
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Vị Việt API')
-    .setDescription('API backend hệ thống ẩm thực truyền thống Vị Việt')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'Authorization',
-        description: 'JWT Access Token',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .addCookieAuth('vv_access')
-    .build();
-  SwaggerModule.setup(
-    `${globalPrefix}/docs`,
-    app,
-    SwaggerModule.createDocument(app, swaggerConfig),
-  );
+  const swaggerEnabled =
+    !isProduction ||
+    config.get<string>('ENABLE_SWAGGER', 'false').toLowerCase() === 'true';
 
-  express.get('/', (_req: Request, res: Response) => {
-    res.redirect(302, `/${globalPrefix}/docs`);
-  });
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Vị Việt API')
+      .setDescription('API backend hệ thống ẩm thực truyền thống Vị Việt')
+      .setVersion('1.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          name: 'Authorization',
+          description: 'JWT Access Token',
+          in: 'header',
+        },
+        'JWT-auth',
+      )
+      .addCookieAuth('vv_access')
+      .build();
+    SwaggerModule.setup(
+      `${globalPrefix}/docs`,
+      app,
+      SwaggerModule.createDocument(app, swaggerConfig),
+    );
+
+    express.get('/', (_req: Request, res: Response) => {
+      res.redirect(302, `/${globalPrefix}/docs`);
+    });
+  } else {
+    express.get('/', (_req: Request, res: Response) => {
+      res.status(200).json({ status: 'ok' });
+    });
+  }
 
   const port = config.get<number>('PORT', 7000);
   await app.listen(port, '0.0.0.0');
   logger.log(`Server đang chạy tại http://localhost:${port}/${globalPrefix}`);
-  logger.log(`Swagger tại http://localhost:${port}/${globalPrefix}/docs`);
+  if (swaggerEnabled) {
+    logger.log(`Swagger tại http://localhost:${port}/${globalPrefix}/docs`);
+  }
 }
 
 await bootstrap();

@@ -248,6 +248,7 @@ export default function CartPage() {
         dish_name: dish.name,
         dish_slug: dish.slug,
         dish_image: dish.image_url,
+        variant_id: dish.default_variant_id || undefined,
         unit_price: dish.base_price,
         quantity: 1,
       });

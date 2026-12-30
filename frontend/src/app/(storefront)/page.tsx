@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CinematicHero } from "@/features/home/components/cinematic-hero";
 import { HeritageStoryDishes } from "@/features/home/components/heritage-story-dishes";
 import { ContemporaryMenu } from "@/features/home/components/contemporary-menu";
@@ -14,6 +14,7 @@ export default function StorefrontHomePage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [tableItems, setTableItems] = useState<TableItem[]>([]);
+  const pendingAddRef = useRef(0);
 
   // Đồng bộ giỏ hàng thực tế từ backend
   useEffect(() => {
@@ -77,7 +78,12 @@ export default function StorefrontHomePage() {
     }, 2500);
   };
 
-  const handleAddToCart = async (name: string, price: number, dishId?: string) => {
+  const handleAddToCart = async (
+    name: string,
+    price: number,
+    dishId?: string,
+    variantId?: string
+  ): Promise<boolean> => {
     const token = httpClient.getToken();
     if (!token) {
       window.dispatchEvent(
@@ -88,19 +94,48 @@ export default function StorefrontHomePage() {
           },
         })
       );
-      return;
+      return false;
     }
 
+    // Optimistic UI 0ms: cập nhật tạm tính & danh sách giỏ ngay lập tức
+    const optimisticKey = `optimistic-${dishId || name}`;
+    setTableItems((prev) => {
+      const idx = prev.findIndex(
+        (it) =>
+          (dishId && it.dishId === dishId) ||
+          it.id === optimisticKey
+      );
+      if (idx > -1) {
+        return prev.map((it, i) =>
+          i === idx ? { ...it, quantity: it.quantity + 1 } : it
+        );
+      }
+      return [
+        {
+          id: optimisticKey,
+          dishId,
+          name,
+          price,
+          quantity: 1,
+          note: "Giao nóng 30 phút",
+        },
+        ...prev,
+      ];
+    });
     showToast(`Đã thêm "${name}" vào giỏ hàng!`);
 
+    pendingAddRef.current += 1;
     try {
       const updated = await cartApi.addToCart({
         dish_id: dishId || `custom-${Date.now()}`,
         dish_name: name,
+        variant_id: variantId,
         unit_price: price,
         quantity: 1,
       });
-      if (updated && Array.isArray(updated.items)) {
+      pendingAddRef.current = Math.max(0, pendingAddRef.current - 1);
+
+      if (pendingAddRef.current === 0 && updated && Array.isArray(updated.items)) {
         setTableItems(
           updated.items.map((it) => ({
             id: it.id,
@@ -112,8 +147,32 @@ export default function StorefrontHomePage() {
           }))
         );
       }
-    } catch (err) {
+      return true;
+    } catch (err: any) {
+      pendingAddRef.current = Math.max(0, pendingAddRef.current - 1);
       console.error("Could not sync item to cart:", err);
+      // Rollback lại dữ liệu thật từ server nếu lỗi
+      if (pendingAddRef.current === 0) {
+        cartApi
+          .getCart()
+          .then((cart) => {
+            if (cart && Array.isArray(cart.items)) {
+              setTableItems(
+                cart.items.map((it) => ({
+                  id: it.id,
+                  dishId: it.dish_id,
+                  name: it.dish_name,
+                  price: it.unit_price,
+                  quantity: it.quantity,
+                  note: it.notes || "Giao nóng 30 phút",
+                }))
+              );
+            }
+          })
+          .catch(() => {});
+      }
+      showToast(err?.message || "Không thể thêm món vào giỏ hàng.");
+      return false;
     }
   };
 

@@ -3,10 +3,13 @@ import {
   IsString,
   IsEnum,
   IsOptional,
+  IsNumber,
+  Min,
+  Max,
   MaxLength,
   Matches,
 } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { orders_fulfillment_type, orders_payment_method } from '@prisma/client';
 
 export class CheckoutDto {
@@ -42,6 +45,20 @@ export class CheckoutDto {
   @IsString({ message: 'Địa chỉ giao hàng phải là chuỗi ký tự' })
   @MaxLength(500, { message: 'Địa chỉ giao hàng tối đa 500 ký tự' })
   delivery_address?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Vĩ độ giao hàng không hợp lệ' })
+  @Min(-90)
+  @Max(90)
+  delivery_latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Kinh độ giao hàng không hợp lệ' })
+  @Min(-180)
+  @Max(180)
+  delivery_longitude?: number;
 
   @IsOptional()
   @IsString({ message: 'Ghi chú giao hàng phải là chuỗi ký tự' })

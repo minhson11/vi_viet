@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../../database/prisma.service.js';
+import { EventsService } from '../../events/events.service.js';
 import { VnpayService } from './vnpay.service.js';
 import { PaymentMapper } from '../application/mappers/payment.mapper.js';
 import { CreatePaymentAttemptDto } from '../dto/create-payment-attempt.dto.js';
@@ -19,7 +20,6 @@ import {
   orders_status,
   orders_payment_status,
   orders_payment_method,
-  coupon_redemptions_status,
   Prisma,
 } from '@prisma/client';
 
@@ -31,6 +31,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly vnpayService: VnpayService,
     private readonly configService: ConfigService,
+    private readonly eventsService: EventsService,
   ) {}
 
   public serializePayment(p: any) {
@@ -244,7 +245,7 @@ export class PaymentsService {
     }
 
     const paymentAmount = Number(payment.amount);
-    if (Math.round(paymentAmount) !== vnpAmount && vnpAmount > 0) {
+    if (vnpAmount <= 0 || Math.round(paymentAmount) !== vnpAmount) {
       this.logger.warn(
         `[VNPay ${source}] Sai lệch số tiền: DB=${paymentAmount}, VNPay=${vnpAmount}`,
       );
@@ -283,12 +284,12 @@ export class PaymentsService {
     });
 
     // Thực thi cập nhật trạng thái trong Transaction
-    await this.prisma.$transaction(async (tx) => {
+    const settledOrderEvent = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${payment.order_id} FOR UPDATE`;
       const currentOrder = await tx.orders.findUnique({
         where: { id: payment.order_id },
       });
-      if (!currentOrder) return;
+      if (!currentOrder) return null;
 
       const updateResult = await tx.payments.updateMany({
         where: {
@@ -303,8 +304,16 @@ export class PaymentsService {
       });
 
       if (updateResult.count === 0) {
-        return; // Đã được xử lý bởi request đồng thời khác
+        return null; // Đã được xử lý bởi request đồng thời khác
       }
+
+      let orderEvent: {
+        orderId: string;
+        orderCode: string;
+        status: string;
+        paymentStatus: string;
+        userId: string;
+      };
 
       if (currentOrder.status === orders_status.CANCELLED) {
         await tx.orders.update({
@@ -330,6 +339,14 @@ export class PaymentsService {
             }),
           },
         });
+
+        orderEvent = {
+          orderId: currentOrder.id.toString(),
+          orderCode: currentOrder.order_code,
+          status: currentOrder.status,
+          paymentStatus: orders_payment_status.PAID,
+          userId: currentOrder.user_id.toString(),
+        };
       } else {
         await tx.orders.update({
           where: { id: currentOrder.id },
@@ -355,6 +372,14 @@ export class PaymentsService {
             }),
           },
         });
+
+        orderEvent = {
+          orderId: currentOrder.id.toString(),
+          orderCode: currentOrder.order_code,
+          status: orders_status.PENDING_CONFIRMATION,
+          paymentStatus: orders_payment_status.PAID,
+          userId: currentOrder.user_id.toString(),
+        };
       }
 
       await tx.payment_events.updateMany({
@@ -367,7 +392,16 @@ export class PaymentsService {
           processed_at: new Date(),
         },
       });
+
+      return orderEvent;
     });
+
+    if (settledOrderEvent) {
+      this.eventsService.emitOrderUpdated({
+        ...settledOrderEvent,
+        updatedAt: new Date().toISOString(),
+      });
+    }
 
     this.logger.log(
       `[VNPay ${source}] Đã xác nhận thành công thanh toán cho đơn #${payment.orders?.order_code}`,
@@ -386,7 +420,7 @@ export class PaymentsService {
     const vnpAmount = Math.round(vnpAmountRaw / 100);
 
     let orderCode = '';
-    const isSuccess = isValid && responseCode === '00';
+    let isSuccess = isValid && responseCode === '00';
 
     if (isSuccess) {
       // Cập nhật ngay lập tức vào database, không chờ IPN
@@ -397,6 +431,7 @@ export class PaymentsService {
         queryParams,
         'RETURN_URL',
       );
+      isSuccess = settleResult.isSuccess;
       if (settleResult.orderCode) {
         orderCode = settleResult.orderCode;
       }

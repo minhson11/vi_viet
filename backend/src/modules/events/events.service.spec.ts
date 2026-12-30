@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { EventsService, OrderEventPayload } from './events.service.js';
-import { firstValueFrom, take, toArray } from 'rxjs';
+import { EventsService } from './events.service.js';
+import { firstValueFrom } from 'rxjs';
 
 describe('EventsService', () => {
   let service: EventsService;

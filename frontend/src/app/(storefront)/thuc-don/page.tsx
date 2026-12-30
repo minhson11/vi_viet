@@ -158,7 +158,7 @@ function StorefrontMenuContent() {
           }}
           className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             !selectedCatId
-              ? "bg-brand-red text-cream shadow-xs"
+              ? "bg-brand-red text-white shadow-xs"
               : "bg-surface text-ink hover:bg-surface-hover border border-border"
           }`}
         >
@@ -178,7 +178,7 @@ function StorefrontMenuContent() {
               }}
               className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                 isCatActive
-                  ? "bg-brand-red text-cream shadow-xs font-bold"
+                  ? "bg-brand-red text-white shadow-xs font-bold"
                   : "bg-surface text-ink hover:bg-surface-hover border border-border"
               }`}
             >

@@ -187,9 +187,13 @@ export function FloatingAiConcierge() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [addedDishIds, setAddedDishIds] = useState<Set<string>>(new Set());
+  const [launcherPos, setLauncherPos] = useState<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLDivElement>(null);
+  const suppressClickRef = useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -330,6 +334,7 @@ export function FloatingAiConcierge() {
         dish_name: dish.dishName,
         dish_slug: dish.slug,
         dish_image: dish.coverUrl,
+        variant_id: dish.proposedSelection?.variantId,
         unit_price: dish.startingPrice,
         quantity: 1,
       });
@@ -357,8 +362,60 @@ export function FloatingAiConcierge() {
     });
   };
 
+  const handleLauncherPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const targetRect = e.currentTarget.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const originX = targetRect.left;
+    const originY = targetRect.top;
+    let moved = false;
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) <= 5) return;
+      if (!moved) {
+        moved = true;
+        setIsDragging(true);
+      }
+
+      const maxX = Math.max(8, window.innerWidth - targetRect.width - 8);
+      const maxY = Math.max(8, window.innerHeight - targetRect.height - 8);
+      setLauncherPos({
+        x: Math.min(Math.max(8, originX + dx), maxX),
+        y: Math.min(Math.max(8, originY + dy), maxY),
+      });
+    };
+
+    const handleUp = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
+      if (moved) {
+        suppressClickRef.current = true;
+        setIsDragging(false);
+        setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
+  };
+
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div
+      ref={launcherRef}
+      style={
+        !isOpen && launcherPos
+          ? { left: launcherPos.x, top: launcherPos.y, right: "auto", bottom: "auto" }
+          : undefined
+      }
+      className="fixed bottom-6 right-6 z-50"
+    >
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-24 right-6 z-[60] bg-turmeric text-ink px-3.5 py-2 rounded-xl shadow-xl border border-turmeric/40 font-medium text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
@@ -522,11 +579,17 @@ export function FloatingAiConcierge() {
         </div>
       )}
 
-      {/* Floating Launcher Button (Icon góc dưới bên phải) */}
+      {/* Floating Launcher Button (Icon kéo thả tùy ý) */}
       {!isOpen && (
-        <div className="flex items-center gap-2.5 group">
+        <div
+          className={`flex items-center gap-2.5 group ${
+            launcherPos && typeof window !== "undefined" && launcherPos.x < window.innerWidth / 2
+              ? "flex-row-reverse"
+              : ""
+          }`}
+        >
           {/* Teaser Bubble */}
-          {showTeaser && (
+          {showTeaser && !launcherPos && (
             <div className="bg-surface border border-turmeric/40 shadow-xl px-3 py-1.5 rounded-full text-xs font-semibold text-ink flex items-center gap-1.5 animate-in fade-in slide-in-from-right-3 duration-300">
               <span className="text-brand-red">🍲</span>
               <span
@@ -549,14 +612,24 @@ export function FloatingAiConcierge() {
 
           {/* Main Floating Circle Button */}
           <button
-            onClick={() => setIsOpen(true)}
-            className="relative w-14 h-14 rounded-full bg-cream border-2 border-turmeric/80 p-2 shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-brand-red/30 cursor-pointer flex items-center justify-center group"
-            title="Mở đoạn chat tư vấn ẩm thực với Bếp Trưởng Vị Việt"
+            type="button"
+            onPointerDown={handleLauncherPointerDown}
+            onClick={() => {
+              if (suppressClickRef.current) return;
+              setIsOpen(true);
+            }}
+            className={`relative w-14 h-14 rounded-full bg-cream border-2 border-turmeric/80 p-2 shadow-2xl transition-transform duration-200 focus:outline-none focus:ring-4 focus:ring-brand-red/30 flex items-center justify-center group touch-none select-none ${
+              isDragging
+                ? "cursor-grabbing scale-105"
+                : "cursor-grab hover:scale-105 active:scale-95"
+            }`}
+            title="Kéo để di chuyển hoặc bấm để mở chat với Bếp Trưởng Vị Việt"
           >
             <img
               src="/logo-emblem.svg"
               alt="Bếp Trưởng Vị Việt"
-              className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-200"
+              draggable={false}
+              className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-200 pointer-events-none"
             />
 
             {/* Online Pulse Dot */}

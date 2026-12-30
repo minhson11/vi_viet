@@ -37,7 +37,7 @@ export const DishFilters: React.FC<DishFiltersProps> = ({
           onClick={() => onSelectCategory(null)}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
             selectedCategoryId === null
-              ? "bg-brand-red text-cream"
+              ? "bg-brand-red text-white"
               : "bg-surface text-ink hover:bg-surface-hover border border-border"
           }`}
         >
@@ -50,7 +50,7 @@ export const DishFilters: React.FC<DishFiltersProps> = ({
             onClick={() => onSelectCategory(c.id)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               selectedCategoryId === c.id
-                ? "bg-brand-red text-cream"
+                ? "bg-brand-red text-white"
                 : "bg-surface text-ink hover:bg-surface-hover border border-border"
             }`}
           >
